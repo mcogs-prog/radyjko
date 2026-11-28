@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 
@@ -16,7 +16,7 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            File.WriteAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "radyjko_crash_5_0.txt"), ex?.ToString() ?? "");
+            File.WriteAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "radyjko_crash_6_0.txt"), ex?.ToString() ?? "");
         }
         catch { }
     }

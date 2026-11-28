@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using NAudio.Dsp;
 using NAudio.Wave;
 
@@ -38,6 +38,7 @@ public class AudioDspSampleProvider : ISampleProvider
         : 0;
 
     public event Action<float[]>? FftCalculated;
+    public event Action<float[]>? WaveformData;
     public event Action<float, float>? VuMeterCalculated;
     public WaveFormat WaveFormat => _source.WaveFormat;
 
@@ -213,5 +214,16 @@ public class AudioDspSampleProvider : ISampleProvider
             bands[b] = Math.Clamp((sum / step) * 4.8f, 0.04f, 1f);
         }
         FftCalculated?.Invoke(bands);
+
+        if (WaveformData != null)
+        {
+            float[] wave = new float[64];
+            int wStep = _fftBuffer.Length / 64;
+            for (int i = 0; i < 64; i++)
+            {
+                wave[i] = Math.Clamp(_fftBuffer[i * wStep] * 1.35f, -1f, 1f);
+            }
+            WaveformData.Invoke(wave);
+        }
     }
 }

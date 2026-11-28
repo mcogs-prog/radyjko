@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using NAudio.Wave;
@@ -29,6 +29,7 @@ public class AudioPlayer : IDisposable
     public event Action<string>? TrackChanged;
     public event Action<StreamDiagnostics>? DiagnosticsChanged;
     public event Action<float[]>? SpectrumData;
+    public event Action<float[]>? WaveformData;
     public event Action<float, float>? VuMeterData;
     public event Action<Exception>? PlaybackError;
 
@@ -45,7 +46,7 @@ public class AudioPlayer : IDisposable
         };
     }
 
-    public async Task PlayAsync(string url)
+    public async Task PlayAsync(string url, bool isPodcast = false, string? fixedTitle = null)
     {
         TriggerCrossfadeOut();
         _currentUrl = url;
@@ -74,6 +75,7 @@ public class AudioPlayer : IDisposable
                 for (int i = 0; i < 12; i++) _dspProvider.BandGains[i] = BandGains[i];
                 _dspProvider.UpdateFilters();
                 _dspProvider.FftCalculated += data => SpectrumData?.Invoke(data);
+                _dspProvider.WaveformData += wave => WaveformData?.Invoke(wave);
                 _dspProvider.VuMeterCalculated += (l, r) => VuMeterData?.Invoke(l, r);
 
                 _outputDevice = new WaveOutEvent { DesiredLatency = 300 };
@@ -83,8 +85,9 @@ public class AudioPlayer : IDisposable
             }, token);
 
             _ = FadeVolumeAsync(_outputDevice, 0.0f, CurrentVolume, 1500);
-            PlaybackStateChanged?.Invoke("Na żywo");
-            _metadataClient.StartMonitoring(_currentUrl);
+            PlaybackStateChanged?.Invoke(isPodcast ? "Podcast" : "Na żywo");
+            if (isPodcast) { if (!string.IsNullOrWhiteSpace(fixedTitle)) TrackChanged?.Invoke(fixedTitle); }
+            else { _metadataClient.StartMonitoring(_currentUrl); }
         }
         catch (OperationCanceledException) { PlaybackStateChanged?.Invoke("Zatrzymano"); }
         catch (Exception ex)

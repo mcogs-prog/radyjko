@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -156,7 +156,7 @@ public class WebRemoteServer : IDisposable
 </head>
 <body>
   <div class='header'>
-    <div class='brand'>📻 RADYJKO <span class='badge'>PRO 5.0.0 FINAL</span></div>
+    <div class='brand'>📻 RADYJKO <span class='badge'>PRO 6.0.0 FINAL</span></div>
     <div id='statusText' style='font-size:12px;color:var(--lime);'>● Połączono</div>
   </div>
 

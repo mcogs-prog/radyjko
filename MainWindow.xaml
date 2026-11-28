@@ -1,663 +1,869 @@
-<Window x:Class="RADYJKO.MainWindow"
+﻿<Window x:Class="RADYJKO.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="RADYJKO PRO 5.0.0 FINAL • OGŚ" Height="855" Width="590"
+        Title="RADYJKO PRO 6.0.0 FINAL • OGŚ" Height="276" Width="575"
         WindowStartupLocation="CenterScreen"
-        Background="#0D0D10" Foreground="#FAFAFA"
+        Background="#23252C" Foreground="#F1F5F9"
         ResizeMode="CanMinimize"
-        FontFamily="Segoe UI Variable Display, Segoe UI, sans-serif">
+        LocationChanged="Window_LocationChanged"
+        FontFamily="Consolas, Segoe UI Variable Display, Segoe UI, sans-serif">
 
     <Window.Resources>
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#1E1E24"/>
-            <Setter Property="Foreground" Value="#FAFAFA"/>
-            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="#343844"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#5E6475"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#2D2D36"/></Trigger>
-            </Style.Triggers>
         </Style>
 
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#16161B"/>
+            <Setter Property="Background" Value="#12141A"/>
             <Setter Property="Foreground" Value="#FAFAFA"/>
-            <Setter Property="BorderBrush" Value="#2A2A33"/>
+            <Setter Property="BorderBrush" Value="#3B404C"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Unified Winamp-style Context / Dropdown Menu (no x:Name inside Resources to prevent CS0103) -->
+        <ContextMenu x:Key="WinampMainMenu" Background="#181A20" Foreground="#F8FAFC" BorderBrush="#535866" BorderThickness="1">
+            <MenuItem Header="🎨 Skórka (Winamp Skins)">
+                <MenuItem Header="1. Winamp Classic 1998 (Cyber-Steel)" IsCheckable="True" Click="MenuSkinClassic_Click"/>
+                <MenuItem Header="2. Neon Studio / Matrix OGŚ" IsCheckable="True" Click="MenuSkinNeon_Click"/>
+                <MenuItem Header="3. Vintage Tube &amp; Brass (Lampowy)" IsCheckable="True" Click="MenuSkinVintage_Click"/>
+                <MenuItem Header="4. Własna Skórka (Custom LED)" IsCheckable="True" Click="MenuSkinCustom_Click"/>
+            </MenuItem>
+            <MenuItem Header="📊 Przełącz wizualizer (FFT / Oscyloskop / Eco)" Click="MenuCycleVisualizer_Click"/>
+            <Separator/>
+            <MenuItem Header="★ Stacje radiowe i własne URL (Ctrl+Alt+1..5)" Click="MenuOpenTab_Click" Tag="0"/>
+            <MenuItem Header="🔍 Szukaj stacji (Radio-Browser HD)" Click="MenuOpenTab_Click" Tag="1"/>
+            <MenuItem Header="🎚 12-pasmowy Korektor EQ + Tryb Nocny" Click="MenuOpenTab_Click" Tag="2"/>
+            <MenuItem Header="💿 Sklep Płytowy (Allegro • eBay • iMusic)" Click="MenuOpenTab_Click" Tag="6"/>
+            <MenuItem Header="❤️ Polubione utwory (Lista perełek)" Click="MenuOpenTab_Click" Tag="7"/>
+            <MenuItem Header="📝 Tekst piosenki na żywo (Lyrics)" Click="MenuOpenLyrics_Click"/>
+            <MenuItem Header="🎙 Podcasty (RSS)" Click="MenuOpenTab_Click" Tag="9"/>
+            <Separator/>
+            <MenuItem Header="⏪ Time-Shift (Buforowanie audycji na żywo)">
+                <MenuItem Header="⏸ Zatrzymaj / Buforuj transmisję" Click="BtnTimeShiftPause_Click"/>
+                <MenuItem Header="⏪ Cofnij o 30 sekund (-30s)" Click="BtnRewind30_Click"/>
+                <MenuItem Header="⏪ Cofnij o 15 sekund (-15s)" Click="BtnRewind15_Click"/>
+                <MenuItem Header="⏩ Przewiń do przodu (+15s)" Click="BtnForward15_Click"/>
+                <MenuItem Header="🔴 Powrót do transmisji NA ŻYWO" Click="BtnJumpLive_Click"/>
+            </MenuItem>
+            <MenuItem Header="🎙 Rozpoznaj utwór (WASAPI Song ID)" Click="BtnRecognizeSong_Click"/>
+            <MenuItem Header="▶ Szukaj aktualnego utworu na YouTube" Click="BtnQuickYouTube_Click"/>
+            <Separator/>
+            <MenuItem Header="⏰ Budzik Radiowy i Harmonogram DVR" Click="MenuOpenTab_Click" Tag="4"/>
+            <MenuItem Header="📱 Pilot Wi-Fi (Sterowanie ze smartfona)" Click="MenuOpenTab_Click" Tag="3"/>
+            <MenuItem Header="🕒 Historia i Statystyki słuchania" Click="MenuOpenTab_Click" Tag="5"/>
+            <MenuItem Header="⏱ Wyłącznik czasowy (Sleep Timer)" Click="MenuOpenTab_Click" Tag="10"/>
+            <MenuItem Header="⚙ Opcje, Kolory LED, Języki i Kopia stacji" Click="MenuOpenTab_Click" Tag="11"/>
+            <Separator/>
+            <MenuItem Header="📌 Zawsze na wierzchu (Always on Top)" IsCheckable="True" Click="MenuToggleTopmost_Click"/>
+            <MenuItem Header="🌫 Przezroczystość okna">
+                <MenuItem Header="100% (Pełna widoczność)" Click="MenuSetOpacity_Click" Tag="1.0"/>
+                <MenuItem Header="90% (Lekka przezroczystość)" Click="MenuSetOpacity_Click" Tag="0.9"/>
+                <MenuItem Header="80% (Praca w tle)" Click="MenuSetOpacity_Click" Tag="0.8"/>
+                <MenuItem Header="70% (Półprzezroczyste)" Click="MenuSetOpacity_Click" Tag="0.7"/>
+                <MenuItem Header="55% (Dyskretny pasek)" Click="MenuSetOpacity_Click" Tag="0.55"/>
+            </MenuItem>
+            <MenuItem Header="🌐 Język interfejsu">
+                <MenuItem Header="🇵🇱 Polski (PL)" Click="MenuSetLang_Click" Tag="0"/>
+                <MenuItem Header="🇬🇧 English (EN)" Click="MenuSetLang_Click" Tag="1"/>
+                <MenuItem Header="🇱🇹 Lietuvių (LT)" Click="MenuSetLang_Click" Tag="2"/>
+                <MenuItem Header="🇩🇪 Deutsch (DE)" Click="MenuSetLang_Click" Tag="3"/>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Header="📂 Rozwiń / Zwiń panel narzędzi (Deck)" Click="BtnToggleDrawer_Click"/>
+            <MenuItem Header="🔴 Tryb pływający Micro-Player" Click="BtnMicroPlayer_Click"/>
+            <MenuItem Header="📂 Otwórz folder nagrań (MP3)" Click="BtnOpenRecordsFolder_Click"/>
+            <Separator/>
+            <MenuItem Header="❌ Zakończ RADYJKO PRO" Click="MenuExit_Click"/>
+        </ContextMenu>
     </Window.Resources>
 
-    <Grid x:Name="RootGrid" Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <Border x:Name="OuterChassis" Background="#23252C" BorderBrush="#535866" BorderThickness="2" CornerRadius="6" Margin="4" ContextMenu="{StaticResource WinampMainMenu}">
+        <Grid x:Name="RootGrid" Margin="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <!-- HEADER -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Image Source="assets/app_icon.png" Width="26" Height="26" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                <TextBlock Text="📻 RADYJKO" FontSize="20" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center"/>
-                <Border Background="#0284C7" CornerRadius="4" Padding="5,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="PRO 5.0 FINAL" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"/>
-                </Border>
-            </StackPanel>
-            
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Border Background="#1E293B" BorderBrush="#38BDF8" BorderThickness="1.5" CornerRadius="6" Padding="4,2" Margin="0,0,6,0">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="🌐" FontSize="12" VerticalAlignment="Center" Margin="2,0,4,0"/>
-                        <ComboBox x:Name="ComboLang" Width="68" Height="24" SelectionChanged="ComboLang_SelectionChanged" Background="#0F172A" Foreground="#38BDF8" FontWeight="Bold" BorderThickness="0">
-                            <ComboBoxItem Content="🇵🇱 PL"/>
-                            <ComboBoxItem Content="🇬🇧 EN"/>
-                            <ComboBoxItem Content="🇱🇹 LT"/>
-                            <ComboBoxItem Content="🇩🇪 DE"/>
-                        </ComboBox>
+            <!-- WINAMP TITLE BAR -->
+            <Border x:Name="WinampHeaderBar" Grid.Row="0" Background="#181A20" BorderBrush="#454A57" BorderThickness="1" CornerRadius="4" Padding="6,4" Margin="0,0,0,6">
+                <DockPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="BtnMainMenu" Content="☰ MENU" Padding="9,3" FontSize="11" FontWeight="Bold" Background="#00E65B" Foreground="#05140A" BorderThickness="0" Margin="0,0,8,0" Click="BtnMainMenu_Click" ToolTip="Wszystkie funkcje: Skórki, EQ, Płyty, Polubione, Teksty, Podcasty, DVR"/>
+                        <Image Source="assets/app_icon.png" Width="18" Height="18" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtBrandTitle" Text="RADYJKO PRO 6.0.0 FINAL" FontSize="12" FontWeight="Bold" Foreground="#00FF66" VerticalAlignment="Center"/>
+                        <Border x:Name="SkinBadgeBorder" Background="#2A2E3A" BorderBrush="#535866" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtActiveSkinName" Text="WINAMP 1998" FontSize="9.5" FontWeight="Bold" Foreground="#86EFAC"/>
+                        </Border>
                     </StackPanel>
-                </Border>
-                <Button x:Name="BtnMicroPlayer" Content="🔴 Micro" Padding="8,4" FontSize="11" Margin="0,0,6,0" Background="#9F1239" Foreground="White" FontWeight="Bold" Click="BtnMicroPlayer_Click"/>
-                <Button x:Name="BtnMiniPlayer" Content="🗗 Mini" Padding="8,4" FontSize="11" Margin="0,0,6,0" Click="BtnMiniPlayer_Click"/>
-                <TextBlock x:Name="TxtSleepStatus" Text="" FontSize="11" Foreground="#F59E0B" Margin="0,4,8,0"/>
-            </StackPanel>
-        </DockPanel>
 
-        <!-- NOW PLAYING BANNER -->
-        <Border x:Name="BannerCard" Grid.Row="1" Background="#CC141418" BorderBrush="#222228" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10">
-            <StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtSleepStatus" Text="" FontSize="10" Foreground="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnCycleSkin" Content="🎨" Width="26" Height="22" FontSize="11" Margin="0,0,4,0" Click="BtnCycleSkin_Click" ToolTip="Przełącz skórkę Winamp (1 / 2 / 3 / Custom)"/>
+                        <Button x:Name="BtnMicroPlayer" Content="🔴" Width="26" Height="22" FontSize="10" Margin="0,0,4,0" Click="BtnMicroPlayer_Click" ToolTip="Tryb pływający Micro-Player"/>
+                        <Button x:Name="BtnToggleDrawer" Content="▼ PANEL" Padding="7,2" Height="22" FontSize="10" FontWeight="Bold" Click="BtnToggleDrawer_Click" ToolTip="Rozwiń lub zwiń dolny panel narzędzi"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- WINAMP LCD DISPLAY + MULTI-MODE VISUALIZER + STEREO VU -->
+            <Border x:Name="BannerCard" Grid.Row="1" Background="#061109" BorderBrush="#454A57" BorderThickness="1.5" CornerRadius="5" Padding="8" Margin="0,0,0,6">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Width="92" Height="92" CornerRadius="8" Background="#1C1C22" ClipToBounds="True" Margin="0,0,14,0">
-                        <Grid>
-                            <TextBlock Text="🎵" FontSize="34" Foreground="#3F3F46" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <Image x:Name="ImgCoverArt" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                        </Grid>
-                    </Border>
-
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <DockPanel>
-                            <TextBlock x:Name="TxtCurrentStation" Text="Wybierz stację..." FontSize="16" FontWeight="Bold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
-                            <TextBlock x:Name="TxtStatus" Text="Gotowy" FontSize="11" Foreground="#38BDF8" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                        </DockPanel>
-
-                        <DockPanel Margin="0,5,0,6">
-                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                <Button x:Name="BtnRecognizeSong" Content="🎙 ID" Width="46" Height="22" FontSize="10" Background="#8B5CF6" Foreground="White" FontWeight="Bold" Margin="0,0,4,0" Click="BtnRecognizeSong_Click" ToolTip="Rozpoznaj utwór (WASAPI + Music ID)"/>
-                                <Button x:Name="BtnQuickYouTube" Content="▶ YT" Width="46" Height="22" FontSize="10" Background="#DC2626" Foreground="White" FontWeight="Bold" Click="BtnQuickYouTube_Click" ToolTip="Szukaj utworu na YouTube"/>
-                            </StackPanel>
-                            <TextBlock x:Name="TxtTrackInfo" Text="Brak aktywnego utworu" FontSize="12" Foreground="#A1A1AA" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                        </DockPanel>
-
-                        <UniformGrid Columns="12" Height="22" VerticalAlignment="Bottom">
-                            <ProgressBar x:Name="Bar0" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#38BDF8" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar1" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#38BDF8" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar2" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#22D3EE" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar3" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#22D3EE" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar4" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#2DD4BF" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar5" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#2DD4BF" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar6" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#34D399" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar7" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#34D399" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar8" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#A3E635" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar9" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#A3E635" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar10" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#FACC15" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                            <ProgressBar x:Name="Bar11" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.04" Foreground="#F87171" Background="#1D1D24" BorderThickness="0" Margin="1.5,0"/>
-                        </UniformGrid>
-                    </StackPanel>
-                </Grid>
-
-                <Grid Margin="0,8,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Vertical" Margin="0,0,8,0">
-                        <TextBlock Text="VU L" FontSize="8" FontWeight="Bold" Foreground="#38BDF8"/>
-                        <TextBlock Text="VU R" FontSize="8" FontWeight="Bold" Foreground="#10B981" Margin="0,2,0,0"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <ProgressBar x:Name="VuLeft" Height="5" Minimum="0" Maximum="1" Value="0" Background="#1A1A22" BorderThickness="0" Margin="0,0,0,3">
-                            <ProgressBar.Foreground>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#10B981" Offset="0.0"/>
-                                    <GradientStop Color="#38BDF8" Offset="0.65"/>
-                                    <GradientStop Color="#F59E0B" Offset="0.85"/>
-                                    <GradientStop Color="#EF4444" Offset="1.0"/>
-                                </LinearGradientBrush>
-                            </ProgressBar.Foreground>
-                        </ProgressBar>
-                        <ProgressBar x:Name="VuRight" Height="5" Minimum="0" Maximum="1" Value="0" Background="#1A1A22" BorderThickness="0">
-                            <ProgressBar.Foreground>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#10B981" Offset="0.0"/>
-                                    <GradientStop Color="#38BDF8" Offset="0.65"/>
-                                    <GradientStop Color="#F59E0B" Offset="0.85"/>
-                                    <GradientStop Color="#EF4444" Offset="1.0"/>
-                                </LinearGradientBrush>
-                            </ProgressBar.Foreground>
-                        </ProgressBar>
-                    </StackPanel>
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!-- PLAYBACK CONTROLS -->
-        <Grid Grid.Row="2" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <Button x:Name="BtnTogglePlay" Content="▶ Odtwarzaj" Width="105" Height="34" 
-                    Background="#38BDF8" Foreground="#09090B" FontWeight="Bold" Margin="0,0,8,0"
-                    Click="BtnTogglePlay_Click"/>
-
-            <Button x:Name="BtnRecord" Grid.Column="1" Content="⏺ REC" Width="68" Height="34" 
-                    Background="#1E1E24" Foreground="#EF4444" FontWeight="Bold" Margin="0,0,8,0"
-                    Click="BtnRecord_Click"/>
-
-            <Button x:Name="BtnMute" Grid.Column="2" Content="🔊" Width="34" Height="34" 
-                    Background="#1E1E24" Foreground="#38BDF8" FontSize="14" Margin="0,0,8,0"
-                    Click="BtnMute_Click"/>
-
-            <Slider x:Name="SliderVolume" Grid.Column="3" VerticalAlignment="Center" Minimum="0" Maximum="1" Value="0.75" 
-                    ValueChanged="SliderVolume_ValueChanged" Margin="2,0,6,0"/>
-
-            <TextBlock Grid.Column="4" x:Name="TxtVolume" Text="75%" VerticalAlignment="Center" FontSize="11" Foreground="#A1A1AA" Width="32" TextAlignment="Right"/>
-        </Grid>
-
-        <!-- TIME-SHIFTING LIVE DVR BAR -->
-        <Border Grid.Row="3" Background="#CC16161D" BorderBrush="#242430" BorderThickness="1" CornerRadius="8" Padding="6,4" Margin="0,0,0,10">
-            <DockPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="⏪ TIME-SHIFT:" FontSize="10" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center" Margin="2,0,6,0"/>
-                    <Button Content="-30s" Padding="7,2" FontSize="10.5" Margin="0,0,4,0" Click="BtnRewind30_Click" ToolTip="Cofnij audycję o 30 sekund"/>
-                    <Button Content="-15s" Padding="7,2" FontSize="10.5" Margin="0,0,4,0" Click="BtnRewind15_Click" ToolTip="Cofnij audycję o 15 sekund"/>
-                    <Button x:Name="BtnTimeShiftPause" Content="⏸ Buforuj" Padding="8,2" FontSize="10.5" Background="#252532" Foreground="#F59E0B" FontWeight="Bold" Margin="0,0,4,0" Click="BtnTimeShiftPause_Click" ToolTip="Pauza z buforowaniem w tle"/>
-                    <Button Content="+15s" Padding="7,2" FontSize="10.5" Margin="0,0,6,0" Click="BtnForward15_Click" ToolTip="Przewiń do przodu o 15 sekund"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <TextBlock x:Name="TxtTimeShiftStatus" Text="● LIVE" FontSize="10.5" FontWeight="Bold" Foreground="#10B981" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <Button x:Name="BtnJumpLive" Content="NA ŻYWO" Padding="7,2" FontSize="10" Background="#059669" Foreground="White" FontWeight="Bold" Click="BtnJumpLive_Click"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- TABS -->
-        <TabControl x:Name="MainTabControl" Grid.Row="4" Background="Transparent" BorderThickness="0">
-            <TabControl.Resources>
-                <Style TargetType="TabItem">
-                    <Setter Property="Foreground" Value="#A1A1AA"/>
-                    <Setter Property="FontSize" Value="11"/>
-                    <Setter Property="Padding" Value="7,5"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="TabItem">
-                                <Border x:Name="Border" Background="#CC16161B" CornerRadius="6,6,0,0" Margin="0,0,2,0" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter ContentSource="Header"/>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Border" Property="Background" Value="#CC22222A"/>
-                                        <Setter Property="Foreground" Value="#38BDF8"/>
-                                        <Setter Property="FontWeight" Value="SemiBold"/>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </TabControl.Resources>
-
-            <!-- TAB STATIONS -->
-            <TabItem x:Name="TabStationsHeader" Header="★ Stacje">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="6">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        
-                        <Border Grid.Row="0" Background="#191920" CornerRadius="6" Padding="8" Margin="0,0,0,6">
-                            <StackPanel>
-                                <TextBlock x:Name="LblAddCustom" Text="Dodaj własną stację (URL / M3U / PLS)" FontWeight="Bold" Foreground="#FAFAFA" Margin="0,0,0,6"/>
-                                <Grid Margin="0,0,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="2*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="TxtCustomName" Text="Nazwa stacji..." Foreground="#A1A1AA" Margin="0,0,4,0" GotFocus="TxtCustom_GotFocus"/>
-                                    <TextBox x:Name="TxtCustomUrl" Grid.Column="1" Text="Adres strumienia (http://...)" Foreground="#A1A1AA" GotFocus="TxtCustom_GotFocus"/>
-                                </Grid>
-                                <Button x:Name="BtnAddCustom" Content="➕ Dodaj do listy" Height="26" Background="#38BDF8" Foreground="#09090B" FontWeight="Bold" Click="BtnAddCustomStation_Click"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Grid Grid.Row="1" Margin="0,0,0,6">
-                            <TextBox x:Name="TxtFilterStations" Text="" Height="26" Foreground="#FAFAFA" TextChanged="TxtFilterStations_TextChanged" Padding="6,3"/>
-                            <TextBlock x:Name="TxtFilterPlaceholder" Text="⚡ Szybkie filtrowanie ulubionych stacji..." FontSize="10" Foreground="#64748B" IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                        </Grid>
-                        
-                        <ListBox Grid.Row="2" x:Name="ListFavorites" Background="Transparent" BorderThickness="0" SelectionChanged="ListFavorites_SelectionChanged">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Padding="8,6" Background="#191920" CornerRadius="6" Margin="0,0,0,3">
-                                        <DockPanel>
-                                            <TextBlock Text="{Binding Name}" FontWeight="Medium" Foreground="#FAFAFA" MaxWidth="290" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Genre}" Foreground="#71717A" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                        </DockPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        
-                        <Button x:Name="BtnDelFav" Grid.Row="3" Content="Usuń wybraną stację z listy" Height="24" Margin="0,4,0,0" Background="#191920" Foreground="#EF4444" FontSize="11" Click="BtnDeleteFavorite_Click"/>
-                    </Grid>
-                </Border>
-            </TabItem>
-
-            <!-- TAB SEARCH: RADIO-BROWSER PRO HD FILTERS -->
-            <TabItem x:Name="TabSearchHeader" Header="🔍 Szukaj">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="8">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <Grid Grid.Row="0" Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="TxtSearchQuery" KeyDown="TxtSearchQuery_KeyDown"/>
-                            <Button x:Name="BtnSearchAction" Grid.Column="1" Content="Szukaj" Width="65" Height="28" Margin="6,0,0,0" Background="#38BDF8" Foreground="#09090B" FontWeight="Bold" Click="BtnSearch_Click"/>
-                        </Grid>
-
-                        <!-- HD Filter Bar: Country, Genre, Min Bitrate -->
-                        <Grid Grid.Row="1" Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <ComboBox x:Name="ComboSearchCountry" Height="25" FontSize="10.5" Margin="0,0,4,0" SelectedIndex="0">
-                                <ComboBoxItem Content="🌍 Wszystkie kraje" Tag=""/>
-                                <ComboBoxItem Content="🇵🇱 Polska (PL)" Tag="PL"/>
-                                <ComboBoxItem Content="🇬🇧 Wielka Brytania" Tag="GB"/>
-                                <ComboBoxItem Content="🇩🇪 Niemcy (DE)" Tag="DE"/>
-                                <ComboBoxItem Content="🇱🇹 Litwa (LT)" Tag="LT"/>
-                                <ComboBoxItem Content="🇺🇸 USA" Tag="US"/>
-                            </ComboBox>
-                            <ComboBox x:Name="ComboSearchTag" Grid.Column="1" Height="25" FontSize="10.5" Margin="2,0,2,0" SelectedIndex="0">
-                                <ComboBoxItem Content="🎵 Dowolny gatunek" Tag=""/>
-                                <ComboBoxItem Content="🎷 Jazz" Tag="jazz"/>
-                                <ComboBoxItem Content="🎸 Rock / Metal" Tag="rock"/>
-                                <ComboBoxItem Content="🎻 Klasyka" Tag="classical"/>
-                                <ComboBoxItem Content="🎧 Chillout / Ambient" Tag="chillout"/>
-                                <ComboBoxItem Content="📰 Wiadomości / Talk" Tag="news"/>
-                            </ComboBox>
-                            <ComboBox x:Name="ComboSearchBitrate" Grid.Column="2" Height="25" FontSize="10.5" Margin="4,0,0,0" SelectedIndex="0">
-                                <ComboBoxItem Content="📶 Dowolna jakość" Tag="0"/>
-                                <ComboBoxItem Content="✨ Min. 128 kbps" Tag="128"/>
-                                <ComboBoxItem Content="💎 HD ≥ 192 kbps" Tag="192"/>
-                                <ComboBoxItem Content="🔥 HiFi ≥ 256 kbps" Tag="256"/>
-                            </ComboBox>
-                        </Grid>
-
-                        <ListBox Grid.Row="2" x:Name="ListSearchResults" Background="Transparent" BorderThickness="0">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Padding="8,6" Background="#191920" CornerRadius="6" Margin="0,0,0,3">
-                                        <DockPanel>
-                                            <TextBlock Text="{Binding Name}" FontWeight="Medium" Foreground="#FAFAFA" MaxWidth="270" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Genre}" Foreground="#38BDF8" FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                        </DockPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <Grid Grid.Row="3" Margin="0,6,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Button x:Name="BtnPlaySearched" Content="▶ Odtwarzaj" Height="28" Margin="0,0,3,0" Click="BtnPlaySearched_Click"/>
-                            <Button x:Name="BtnAddSearched" Grid.Column="1" Content="★ Do ulubionych" Height="28" Margin="3,0,0,0" Background="#38BDF8" Foreground="#09090B" FontWeight="SemiBold" Click="BtnAddSearchedToFavorites_Click"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-            </TabItem>
-
-            <!-- 12-BAND EQ + NIGHT COMPRESSOR + USER PRESETS -->
-            <TabItem x:Name="TabEqHeader" Header="🎚 EQ">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="10">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <DockPanel Grid.Row="0" Margin="0,0,0,6">
-                            <TextBlock x:Name="LblEqTitle" Text="12-pasmowy EQ DSP" FontWeight="Bold" FontSize="12.5"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <CheckBox x:Name="ChkNightCompressor" Content="🌙 Tryb Nocny (Limiter)" Foreground="#A78BFA" FontSize="11" Margin="0,0,10,0" Checked="ChkNightCompressor_Changed" Unchecked="ChkNightCompressor_Changed"/>
-                                <CheckBox x:Name="ChkAutoLeveler" Content="Auto-Leveler" Foreground="#10B981" FontSize="11" Checked="ChkAutoLeveler_Changed" Unchecked="ChkAutoLeveler_Changed" IsChecked="True"/>
-                            </StackPanel>
-                        </DockPanel>
-                        <UniformGrid Grid.Row="1" Columns="12" Margin="0,0,0,6">
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq0" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="31" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq1" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="63" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq2" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="125" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq3" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="250" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq4" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="500" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq5" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="1k" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq6" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="2k" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq7" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="4k" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq8" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="8k" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq9" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="12k" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq10" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="14k" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                            <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq11" Orientation="Vertical" Height="125" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="16k" FontSize="9" Foreground="#38BDF8" HorizontalAlignment="Center"/></StackPanel>
-                        </UniformGrid>
-                        
-                        <UniformGrid Grid.Row="2" Columns="6" Rows="2" Margin="0,0,0,6">
-                            <Button x:Name="BtnResetEq" Content="Płaski" Height="24" Margin="2,2" FontSize="10.5" Click="PresetFlat_Click"/>
-                            <Button x:Name="BtnElecEq" Content="Electro" Height="24" Margin="2,2" FontSize="10.5" Click="PresetElectronic_Click"/>
-                            <Button x:Name="BtnVocalEq" Content="Wokal" Height="24" Margin="2,2" FontSize="10.5" Click="PresetVocal_Click"/>
-                            <Button x:Name="BtnRockEq" Content="Rock" Height="24" Margin="2,2" FontSize="10.5" Click="PresetRock_Click"/>
-                            <Button x:Name="BtnBassEq" Content="Bass+" Height="24" Margin="2,2" FontSize="10.5" Click="PresetBass_Click"/>
-                            <Button x:Name="BtnPopEq" Content="Pop" Height="24" Margin="2,2" FontSize="10.5" Click="PresetPop_Click"/>
-                            <Button x:Name="BtnJazzEq" Content="Jazz" Height="24" Margin="2,2" FontSize="10.5" Click="PresetJazz_Click"/>
-                            <Button x:Name="BtnMetalEq" Content="Metal" Height="24" Margin="2,2" FontSize="10.5" Click="PresetMetal_Click"/>
-                            <Button x:Name="BtnClassicalEq" Content="Klasyka" Height="24" Margin="2,2" FontSize="10.5" Click="PresetClassical_Click"/>
-                            <Button x:Name="BtnHipHopEq" Content="Hip-Hop" Height="24" Margin="2,2" FontSize="10.5" Click="PresetHipHop_Click"/>
-                            <Button x:Name="BtnAcousticEq" Content="Akustyk" Height="24" Margin="2,2" FontSize="10.5" Click="PresetAcoustic_Click"/>
-                            <Button x:Name="BtnClubEq" Content="Klub" Height="24" Margin="2,2" FontSize="10.5" Click="PresetClub_Click"/>
-                        </UniformGrid>
-
-                        <Border Grid.Row="3" Background="#191922" CornerRadius="6" Padding="6">
+                    <!-- Cover Art + Bitrate/Codec LED Box -->
+                    <StackPanel Grid.Column="0" Margin="0,0,10,0" Width="84">
+                        <Border x:Name="CoverFrame" Width="84" Height="84" CornerRadius="4" Background="#0E1A12" BorderBrush="#3B404C" BorderThickness="1" ClipToBounds="True">
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="125"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="TxtNewPresetName" Text="Mój profil..." FontSize="11" Height="26" Margin="0,0,4,0" GotFocus="TxtCustom_GotFocus"/>
-                                <Button x:Name="BtnSaveUserEq" Grid.Column="1" Content="💾 Zapisz własny" Height="26" Padding="8,2" FontSize="10.5" Background="#10B981" Foreground="#09090B" FontWeight="Bold" Margin="0,0,6,0" Click="BtnSaveUserEq_Click"/>
-                                <ComboBox x:Name="ComboUserPresets" Grid.Column="2" DisplayMemberPath="Name" Height="26" FontSize="11" Margin="0,0,4,0" SelectionChanged="ComboUserPresets_SelectionChanged"/>
-                                <Button x:Name="BtnDelUserEq" Grid.Column="3" Content="🗑 Usuń" Height="26" Padding="6,2" FontSize="10.5" Foreground="#EF4444" Click="BtnDelUserEq_Click"/>
+                                <TextBlock Text="📻" FontSize="30" Foreground="#2E4A36" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Image x:Name="ImgCoverArt" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Grid>
                         </Border>
-                    </Grid>
-                </Border>
-            </TabItem>
-
-            <!-- TAB REMOTE -->
-            <TabItem x:Name="TabRemoteHeader" Header="📱 Pilot">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="14">
-                    <StackPanel>
-                        <TextBlock x:Name="LblRemoteHeader" Text="Sterowanie z telefonu (Web Remote)" FontWeight="Bold" Margin="0,0,0,6"/>
-                        <TextBlock x:Name="LblRemoteDesc" Text="Otwórz poniższy adres w przeglądarce smartfona w tej samej sieci Wi-Fi (pełny pilot z listą stacji i okładkami):" FontSize="11" Foreground="#71717A" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                        <Border Background="#181820" CornerRadius="8" Padding="12" Margin="0,0,0,12">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="Adres pilota:" FontSize="11" Foreground="#A1A1AA" HorizontalAlignment="Center"/>
-                                <TextBlock x:Name="TxtRemoteUrl" Text="http://192.168.1.X:8080" FontSize="16" FontWeight="Bold" Foreground="#38BDF8" Margin="0,4,0,0" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <DockPanel>
-                            <Button x:Name="BtnCopyRemote" Content="📋 Kopiuj adres" Height="28" Width="120" Click="BtnCopyRemoteUrl_Click"/>
-                            <Button x:Name="BtnOpenRemote" Content="🌐 Otwórz w przeglądarce" Height="28" Width="160" HorizontalAlignment="Right" Click="BtnOpenBrowserRemote_Click"/>
-                        </DockPanel>
+                        <UniformGrid Columns="2" Margin="0,4,0,0">
+                            <Border Background="#12161E" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="2" Padding="2,1" Margin="0,0,2,0">
+                                <TextBlock x:Name="TxtDiagBitrate" Text="128 kbps" FontSize="8.5" FontWeight="Bold" Foreground="#00FF66" HorizontalAlignment="Center"/>
+                            </Border>
+                            <Border Background="#12161E" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="2" Padding="2,1" Margin="2,0,0,0">
+                                <TextBlock x:Name="TxtDiagCodec" Text="MP3" FontSize="8.5" FontWeight="Bold" Foreground="#86EFAC" HorizontalAlignment="Center"/>
+                            </Border>
+                        </UniformGrid>
                     </StackPanel>
-                </Border>
-            </TabItem>
 
-            <!-- TAB PLANNER: RADIO ALARM + CYCLICAL AUDIO DVR -->
-            <TabItem x:Name="TabPlannerHeader" Header="⏰ Budzik / DVR">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="10">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
+                    <!-- Right LCD Telemetry & Visualizer -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <DockPanel>
+                            <TextBlock x:Name="TxtCurrentStation" Text="Wybierz stację..." FontSize="14.5" FontWeight="Bold" Foreground="#00FF66" TextTrimming="CharacterEllipsis" MaxWidth="290"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtTimeShiftStatus" Text="● LIVE" FontSize="10" FontWeight="Bold" Foreground="#00FF66" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="TxtStatus" Text="Gotowy" FontSize="10" Foreground="#86EFAC"/>
+                            </StackPanel>
+                        </DockPanel>
 
-                        <!-- Inteligentny Budzik Radiowy -->
-                        <Border Grid.Row="0" Background="#191922" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8">
-                            <StackPanel>
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="⏰ Inteligentny Budzik Radiowy (Radio Alarm)" FontWeight="Bold" FontSize="11.5" Foreground="#38BDF8"/>
-                                    <CheckBox x:Name="ChkAlarmEnabled" Content="Aktywny" Foreground="#10B981" FontWeight="Bold" FontSize="11" HorizontalAlignment="Right" Checked="ChkAlarm_Changed" Unchecked="ChkAlarm_Changed"/>
-                                </DockPanel>
-                                <Grid>
+                        <!-- Marquee Scrolling LED Track Ticker + Quick Heart Like -->
+                        <Border x:Name="TrackTickerBox" Background="#0A190E" BorderBrush="#263B2D" BorderThickness="1" CornerRadius="3" Padding="5,3" Margin="0,4,0,5">
+                            <DockPanel>
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="5,0,0,0">
+                                    <TextBlock x:Name="TxtRecordingIndicator" Text="" FontSize="9.5" Foreground="#EF4444" FontWeight="Bold" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                    <Button x:Name="BtnLikeTrack" Content="❤" Width="22" Height="18" FontSize="10" Foreground="#F43F5E" Padding="0" Click="BtnLikeTrack_Click" ToolTip="Dodaj utwór do listy ❤️ Polubione"/>
+                                </StackPanel>
+                                <Canvas x:Name="TickerCanvas" Height="18" ClipToBounds="True" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtTrackInfo" Text="Brak aktywnego utworu • Kliknij ☰ MENU aby wybrać stację" FontSize="11.5" FontWeight="SemiBold" Foreground="#86EFAC" Canvas.Left="0" Canvas.Top="1"/>
+                                </Canvas>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Clickable Multi-Mode Visualizer: 0=FFT Bars, 1=Oscilloscope, 2=Eco Off -->
+                        <Grid x:Name="VisualizerContainer" Height="30" Margin="0,0,0,5" Cursor="Hand" Background="Transparent" MouseLeftButtonUp="VisualizerContainer_MouseLeftButtonUp" ToolTip="Kliknij, aby przełączyć tryb: Słupki FFT / Oscyloskop / Tryb oszczędny">
+                            <UniformGrid x:Name="SpectrumBarsGrid" Columns="12" Height="30">
+                                <ProgressBar x:Name="Bar0" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#00E65B" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar1" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#00E65B" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar2" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#00E65B" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar3" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#00E65B" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar4" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#00E65B" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar5" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#00E65B" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar6" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#FACC15" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar7" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#FACC15" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar8" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#FACC15" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar9" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#EF4444" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar10" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#EF4444" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                                <ProgressBar x:Name="Bar11" Orientation="Vertical" Minimum="0" Maximum="1" Value="0.05" Foreground="#EF4444" Background="#0D1F13" BorderThickness="0" Margin="1,0"/>
+                            </UniformGrid>
+
+                            <Canvas x:Name="OscilloscopeCanvas" Height="30" Visibility="Collapsed" ClipToBounds="True" Background="#0A170E">
+                                <Polyline x:Name="OscilloscopeLine" Stroke="#00FF66" StrokeThickness="1.7" StrokeLineJoin="Round"/>
+                            </Canvas>
+
+                            <Border x:Name="VisualizerOffBox" Visibility="Collapsed" Background="#0A170E" CornerRadius="2">
+                                <TextBlock x:Name="TxtVisualizerOff" Text="⚡ WIZUALIZER WYŁĄCZONY (Kliknij, aby włączyć FFT)" FontSize="9.5" Foreground="#64748B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+
+                        <!-- Stereo LED VU Meter -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Vertical" Margin="0,0,6,0">
+                                <TextBlock x:Name="LblVuL" Text="L" FontSize="8" FontWeight="Bold" Foreground="#00FF66"/>
+                                <TextBlock x:Name="LblVuR" Text="R" FontSize="8" FontWeight="Bold" Foreground="#00FF66" Margin="0,1,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <ProgressBar x:Name="VuLeft" Height="4.5" Minimum="0" Maximum="1" Value="0" Background="#0D1F13" BorderThickness="0" Margin="0,0,0,2">
+                                    <ProgressBar.Foreground>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#00E65B" Offset="0.0"/>
+                                            <GradientStop Color="#FACC15" Offset="0.72"/>
+                                            <GradientStop Color="#EF4444" Offset="1.0"/>
+                                        </LinearGradientBrush>
+                                    </ProgressBar.Foreground>
+                                </ProgressBar>
+                                <ProgressBar x:Name="VuRight" Height="4.5" Minimum="0" Maximum="1" Value="0" Background="#0D1F13" BorderThickness="0">
+                                    <ProgressBar.Foreground>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#00E65B" Offset="0.0"/>
+                                            <GradientStop Color="#FACC15" Offset="0.72"/>
+                                            <GradientStop Color="#EF4444" Offset="1.0"/>
+                                        </LinearGradientBrush>
+                                    </ProgressBar.Foreground>
+                                </ProgressBar>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- WINAMP HARDWARE TRANSPORT DECK -->
+            <Border x:Name="TransportDeck" Grid.Row="2" Background="#1C1E26" BorderBrush="#454A57" BorderThickness="1" CornerRadius="4" Padding="6,5" Margin="0,0,0,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button x:Name="BtnPrevStation" Grid.Column="0" Content="⏮" Width="32" Height="28" FontSize="12" Margin="0,0,3,0" Click="BtnPrevStation_Click" ToolTip="Poprzednia stacja (Ctrl+Alt+←)"/>
+                    <Button x:Name="BtnTogglePlay" Grid.Column="1" Content="▶ Odtwarzaj" Width="92" Height="28" Background="#00E65B" Foreground="#05140A" FontWeight="Bold" FontSize="11" Margin="0,0,3,0" Click="BtnTogglePlay_Click" ToolTip="Odtwarzaj / Zatrzymaj (Ctrl+Alt+Spacja)"/>
+                    <Button x:Name="BtnTimeShiftPause" Grid.Column="2" Content="⏸" Width="32" Height="28" FontSize="12" Margin="0,0,3,0" Click="BtnTimeShiftPause_Click" ToolTip="Pauza z buforowaniem na żywo (Time-Shift)"/>
+                    <Button x:Name="BtnNextStation" Grid.Column="3" Content="⏭" Width="32" Height="28" FontSize="12" Margin="0,0,6,0" Click="BtnNextStation_Click" ToolTip="Następna stacja (Ctrl+Alt+→)"/>
+                    <Button x:Name="BtnRecord" Grid.Column="4" Content="⏺ REC" Width="56" Height="28" Foreground="#EF4444" FontWeight="Bold" FontSize="10.5" Margin="0,0,6,0" Click="BtnRecord_Click" ToolTip="Nagrywaj audycję do pliku MP3"/>
+                    <Button x:Name="BtnMute" Grid.Column="5" Content="🔊" Width="30" Height="28" FontSize="12" Margin="0,0,4,0" Click="BtnMute_Click" ToolTip="Wycisz / Przywróć dźwięk"/>
+
+                    <Slider x:Name="SliderVolume" Grid.Column="6" VerticalAlignment="Center" Minimum="0" Maximum="1" Value="0.75" ValueChanged="SliderVolume_ValueChanged" Margin="2,0,4,0"/>
+                    <TextBlock Grid.Column="7" x:Name="TxtVolume" Text="75%" VerticalAlignment="Center" FontSize="10.5" FontWeight="Bold" Foreground="#86EFAC" Width="30" TextAlignment="Right"/>
+                </Grid>
+            </Border>
+
+            <!-- COLLAPSIBLE TOOLS DRAWER -->
+            <Grid x:Name="ToolsDrawer" Grid.Row="3" Visibility="Collapsed" Margin="0,4,0,4">
+                <TabControl x:Name="MainTabControl" Background="Transparent" BorderThickness="0">
+                    <TabControl.Resources>
+                        <Style TargetType="TabItem">
+                            <Setter Property="Foreground" Value="#A1A1AA"/>
+                            <Setter Property="FontSize" Value="10"/>
+                            <Setter Property="Padding" Value="5,3"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="TabItem">
+                                        <Border x:Name="Border" Background="#181A20" BorderBrush="#3B404C" BorderThickness="1,1,1,0" CornerRadius="4,4,0,0" Margin="0,0,2,0" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter ContentSource="Header"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Border" Property="Background" Value="#252834"/>
+                                                <Setter Property="Foreground" Value="#00FF66"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </TabControl.Resources>
+
+                    <!-- TAB 0: STATIONS -->
+                    <TabItem x:Name="TabStationsHeader" Header="★ Stacje">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="6">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                
+                                <Border Grid.Row="0" Background="#1F222B" CornerRadius="4" Padding="6" Margin="0,0,0,5">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblAddCustom" Text="Dodaj własną stację (URL / M3U / PLS) • Skróty: Ctrl+Alt+1..5" FontWeight="Bold" FontSize="10.5" Foreground="#FAFAFA" Margin="0,0,0,4"/>
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="2*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtCustomName" Text="Nazwa stacji..." Height="26" Foreground="#A1A1AA" FontSize="11" Margin="0,0,4,0" GotFocus="TxtCustom_GotFocus"/>
+                                            <TextBox x:Name="TxtCustomUrl" Grid.Column="1" Text="Adres strumienia (http://...)" Height="26" Foreground="#A1A1AA" FontSize="11" GotFocus="TxtCustom_GotFocus"/>
+                                        </Grid>
+                                        <Button x:Name="BtnAddCustom" Content="➕ Dodaj do listy" Height="24" FontSize="11" FontWeight="Bold" Click="BtnAddCustomStation_Click"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Grid Grid.Row="1" Margin="0,0,0,5">
+                                    <TextBox x:Name="TxtFilterStations" Text="" Height="26" FontSize="11" Foreground="#FAFAFA" TextChanged="TxtFilterStations_TextChanged"/>
+                                    <TextBlock x:Name="TxtFilterPlaceholder" Text="⚡ Filtruj listę ulubionych stacji..." FontSize="10" Foreground="#64748B" IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                </Grid>
+                                
+                                <ListBox Grid.Row="2" x:Name="ListFavorites" Background="Transparent" BorderThickness="0" SelectionChanged="ListFavorites_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="7,5" Background="#20232C" CornerRadius="4" Margin="0,0,0,2">
+                                                <DockPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Medium" FontSize="11.5" Foreground="#FAFAFA" MaxWidth="310" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Genre}" Foreground="#94A3B8" FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                
+                                <Button x:Name="BtnDelFav" Grid.Row="3" Content="Usuń wybraną stację z listy" Height="23" Margin="0,4,0,0" Foreground="#EF4444" FontSize="10.5" Click="BtnDeleteFavorite_Click"/>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 1: SEARCH -->
+                    <TabItem x:Name="TabSearchHeader" Header="🔍 Szukaj">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="6">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="75"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="TxtAlarmTime" Text="07:00" TextAlignment="Center" FontWeight="Bold" Foreground="#FAFAFA" Margin="0,0,6,0"/>
-                                    <ComboBox x:Name="ComboAlarmStation" Grid.Column="1" DisplayMemberPath="Name" Height="26" Margin="0,0,6,0"/>
-                                    <Button Grid.Column="2" Content="Zapisz" Padding="10,4" Background="#38BDF8" Foreground="#09090B" FontWeight="Bold" Click="BtnSaveAlarm_Click"/>
+                                    <TextBox x:Name="TxtSearchQuery" Height="26" KeyDown="TxtSearchQuery_KeyDown" FontSize="11"/>
+                                    <Button x:Name="BtnSearchAction" Grid.Column="1" Content="Szukaj" Width="68" Height="26" Margin="6,0,0,0" FontWeight="Bold" FontSize="11" Click="BtnSearch_Click"/>
                                 </Grid>
-                            </StackPanel>
-                        </Border>
 
-                        <!-- Cyclical Audio DVR Builder -->
-                        <Border Grid.Row="1" Background="#191922" BorderBrush="#2D2D3A" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,6">
-                            <StackPanel>
-                                <DockPanel Margin="0,0,0,6">
-                                    <TextBlock x:Name="LblPlannerTitle" Text="📅 Cykliczny Harmonogram DVR (MP3)" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center"/>
-                                    <CheckBox x:Name="ChkDvrAutoSplit" Content="Auto-dzielenie utworów" Foreground="#F59E0B" FontSize="10.5" HorizontalAlignment="Right" IsChecked="True" Checked="ChkDvrAutoSplit_Changed" Unchecked="ChkDvrAutoSplit_Changed"/>
-                                </DockPanel>
-                                <Grid>
+                                <Grid Grid.Row="1" Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="115"/>
-                                        <ColumnDefinition Width="65"/>
-                                        <ColumnDefinition Width="65"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="ComboDvrDay" Height="26" FontSize="11" Margin="0,0,4,0" SelectedIndex="0">
-                                        <ComboBoxItem Content="Codziennie" Tag="EVERYDAY"/>
-                                        <ComboBoxItem Content="Poniedziałek" Tag="1"/>
-                                        <ComboBoxItem Content="Wtorek" Tag="2"/>
-                                        <ComboBoxItem Content="Środa" Tag="3"/>
-                                        <ComboBoxItem Content="Czwartek" Tag="4"/>
-                                        <ComboBoxItem Content="Piątek" Tag="5"/>
-                                        <ComboBoxItem Content="Sobota" Tag="6"/>
-                                        <ComboBoxItem Content="Niedziela" Tag="0"/>
+                                    <ComboBox x:Name="ComboSearchCountry" Height="24" FontSize="10" Margin="0,0,3,0" SelectedIndex="0">
+                                        <ComboBoxItem Content="🌍 Wszystkie kraje" Tag=""/>
+                                        <ComboBoxItem Content="🇵🇱 Polska (PL)" Tag="PL"/>
+                                        <ComboBoxItem Content="🇬🇧 Wielka Brytania" Tag="GB"/>
+                                        <ComboBoxItem Content="🇩🇪 Niemcy (DE)" Tag="DE"/>
+                                        <ComboBoxItem Content="🇱🇹 Litwa (LT)" Tag="LT"/>
+                                        <ComboBoxItem Content="🇺🇸 USA" Tag="US"/>
                                     </ComboBox>
-                                    <TextBox x:Name="TxtDvrTime" Grid.Column="1" Text="20:00" TextAlignment="Center" FontSize="11" Height="26" Margin="0,0,4,0"/>
-                                    <TextBox x:Name="TxtDvrDuration" Grid.Column="2" Text="60" TextAlignment="Center" FontSize="11" Height="26" Margin="0,0,4,0" ToolTip="Czas trwania w minutach"/>
-                                    <Button x:Name="BtnAddSchedule" Grid.Column="3" Content="➕ Dodaj audycję" Height="26" Background="#10B981" Foreground="#09090B" FontWeight="Bold" FontSize="11" Click="BtnAddScheduleCurrent_Click"/>
+                                    <ComboBox x:Name="ComboSearchTag" Grid.Column="1" Height="24" FontSize="10" Margin="2,0,2,0" SelectedIndex="0">
+                                        <ComboBoxItem Content="🎵 Dowolny gatunek" Tag=""/>
+                                        <ComboBoxItem Content="🎷 Jazz" Tag="jazz"/>
+                                        <ComboBoxItem Content="🎸 Rock / Metal" Tag="rock"/>
+                                        <ComboBoxItem Content="🎻 Klasyka" Tag="classical"/>
+                                        <ComboBoxItem Content="🎧 Chillout / Ambient" Tag="chillout"/>
+                                        <ComboBoxItem Content="📰 Wiadomości / Talk" Tag="news"/>
+                                    </ComboBox>
+                                    <ComboBox x:Name="ComboSearchBitrate" Grid.Column="2" Height="24" FontSize="10" Margin="3,0,0,0" SelectedIndex="0">
+                                        <ComboBoxItem Content="📶 Dowolna jakość" Tag="0"/>
+                                        <ComboBoxItem Content="✨ Min. 128 kbps" Tag="128"/>
+                                        <ComboBoxItem Content="💎 HD ≥ 192 kbps" Tag="192"/>
+                                        <ComboBoxItem Content="🔥 HiFi ≥ 256 kbps" Tag="256"/>
+                                    </ComboBox>
                                 </Grid>
+
+                                <ListBox Grid.Row="2" x:Name="ListSearchResults" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="7,5" Background="#20232C" CornerRadius="4" Margin="0,0,0,2">
+                                                <DockPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Medium" FontSize="11.5" Foreground="#FAFAFA" MaxWidth="290" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Genre}" Foreground="#38BDF8" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Grid Grid.Row="3" Margin="0,5,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BtnPlaySearched" Content="▶ Odtwarzaj" Height="25" Margin="0,0,3,0" FontSize="11" Click="BtnPlaySearched_Click"/>
+                                    <Button x:Name="BtnAddSearched" Grid.Column="1" Content="★ Do ulubionych" Height="25" Margin="3,0,0,0" FontWeight="SemiBold" FontSize="11" Click="BtnAddSearchedToFavorites_Click"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 2: 12-BAND EQ -->
+                    <TabItem x:Name="TabEqHeader" Header="🎚 EQ">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                                    <TextBlock x:Name="LblEqTitle" Text="12-pasmowy EQ DSP" FontWeight="Bold" FontSize="11.5"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <CheckBox x:Name="ChkNightCompressor" Content="🌙 Tryb Nocny" Foreground="#A78BFA" FontSize="10.5" Margin="0,0,8,0" Checked="ChkNightCompressor_Changed" Unchecked="ChkNightCompressor_Changed"/>
+                                        <CheckBox x:Name="ChkAutoLeveler" Content="Auto-Leveler" Foreground="#10B981" FontSize="10.5" Checked="ChkAutoLeveler_Changed" Unchecked="ChkAutoLeveler_Changed" IsChecked="True"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <UniformGrid Grid.Row="1" Columns="12" Margin="0,0,0,4">
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq0" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="31" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq1" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="63" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq2" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="125" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq3" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="250" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq4" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="500" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq5" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="1k" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq6" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="2k" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq7" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="4k" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq8" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="8k" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq9" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="12k" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq10" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="14k" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                    <StackPanel HorizontalAlignment="Center"><Slider x:Name="SliderEq11" Orientation="Vertical" Height="115" Minimum="-12" Maximum="12" Value="0" ValueChanged="EqSlider_ValueChanged"/><TextBlock Text="16k" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Center"/></StackPanel>
+                                </UniformGrid>
+                                
+                                <UniformGrid Grid.Row="2" Columns="6" Rows="2" Margin="0,0,0,5">
+                                    <Button x:Name="BtnResetEq" Content="Płaski" Height="22" Margin="1.5" FontSize="10" Click="PresetFlat_Click"/>
+                                    <Button x:Name="BtnElecEq" Content="Electro" Height="22" Margin="1.5" FontSize="10" Click="PresetElectronic_Click"/>
+                                    <Button x:Name="BtnVocalEq" Content="Wokal" Height="22" Margin="1.5" FontSize="10" Click="PresetVocal_Click"/>
+                                    <Button x:Name="BtnRockEq" Content="Rock" Height="22" Margin="1.5" FontSize="10" Click="PresetRock_Click"/>
+                                    <Button x:Name="BtnBassEq" Content="Bass+" Height="22" Margin="1.5" FontSize="10" Click="PresetBass_Click"/>
+                                    <Button x:Name="BtnPopEq" Content="Pop" Height="22" Margin="1.5" FontSize="10" Click="PresetPop_Click"/>
+                                    <Button x:Name="BtnJazzEq" Content="Jazz" Height="22" Margin="1.5" FontSize="10" Click="PresetJazz_Click"/>
+                                    <Button x:Name="BtnMetalEq" Content="Metal" Height="22" Margin="1.5" FontSize="10" Click="PresetMetal_Click"/>
+                                    <Button x:Name="BtnClassicalEq" Content="Klasyka" Height="22" Margin="1.5" FontSize="10" Click="PresetClassical_Click"/>
+                                    <Button x:Name="BtnHipHopEq" Content="Hip-Hop" Height="22" Margin="1.5" FontSize="10" Click="PresetHipHop_Click"/>
+                                    <Button x:Name="BtnAcousticEq" Content="Akustyk" Height="22" Margin="1.5" FontSize="10" Click="PresetAcoustic_Click"/>
+                                    <Button x:Name="BtnClubEq" Content="Klub" Height="22" Margin="1.5" FontSize="10" Click="PresetClub_Click"/>
+                                </UniformGrid>
+
+                                <Border Grid.Row="3" Background="#1F222B" CornerRadius="4" Padding="5">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="120"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="TxtNewPresetName" Text="Mój profil..." FontSize="10.5" Height="26" Margin="0,0,4,0" GotFocus="TxtCustom_GotFocus"/>
+                                        <Button x:Name="BtnSaveUserEq" Grid.Column="1" Content="💾 Zapisz" Height="26" Padding="7,1" FontSize="10" FontWeight="Bold" Margin="0,0,5,0" Click="BtnSaveUserEq_Click"/>
+                                        <ComboBox x:Name="ComboUserPresets" Grid.Column="2" DisplayMemberPath="Name" Height="26" FontSize="10.5" Margin="0,0,4,0" SelectionChanged="ComboUserPresets_SelectionChanged"/>
+                                        <Button x:Name="BtnDelUserEq" Grid.Column="3" Content="🗑" Height="26" Padding="6,1" FontSize="10" Foreground="#EF4444" Click="BtnDelUserEq_Click"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 3: PILOT WI-FI -->
+                    <TabItem x:Name="TabRemoteHeader" Header="📱 Pilot">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="12">
+                            <StackPanel>
+                                <TextBlock x:Name="LblRemoteHeader" Text="Sterowanie z telefonu (Web Remote)" FontWeight="Bold" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="LblRemoteDesc" Text="Otwórz poniższy adres w przeglądarce smartfona w tej samej sieci Wi-Fi (pełny pilot z listą stacji i okładkami):" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <Border Background="#1F222B" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="Adres pilota:" FontSize="10.5" Foreground="#A1A1AA" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtRemoteUrl" Text="http://192.168.1.X:8080" FontSize="15" FontWeight="Bold" Foreground="#00FF66" Margin="0,3,0,0" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+                                <DockPanel>
+                                    <Button x:Name="BtnCopyRemote" Content="📋 Kopiuj adres" Height="26" Width="125" Click="BtnCopyRemoteUrl_Click"/>
+                                    <Button x:Name="BtnOpenRemote" Content="🌐 Otwórz w przeglądarce" Height="26" Width="170" HorizontalAlignment="Right" Click="BtnOpenBrowserRemote_Click"/>
+                                </DockPanel>
                             </StackPanel>
                         </Border>
+                    </TabItem>
 
-                        <ListBox Grid.Row="2" x:Name="ListSchedules" Background="Transparent" BorderThickness="0">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Padding="8,5" Background="#191920" CornerRadius="6" Margin="0,0,0,3">
-                                        <DockPanel>
-                                            <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" Foreground="#38BDF8" FontSize="11.5"/>
+                    <!-- TAB 4: BUDZIK / DVR -->
+                    <TabItem x:Name="TabPlannerHeader" Header="⏰ DVR">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <Border Grid.Row="0" Background="#1F222B" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="4" Padding="6" Margin="0,0,0,6">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,4">
+                                            <TextBlock Text="⏰ Budzik Radiowy (Radio Alarm)" FontWeight="Bold" FontSize="11"/>
+                                            <CheckBox x:Name="ChkAlarmEnabled" Content="Aktywny" Foreground="#10B981" FontWeight="Bold" FontSize="10.5" HorizontalAlignment="Right" Checked="ChkAlarm_Changed" Unchecked="ChkAlarm_Changed"/>
                                         </DockPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <Button x:Name="BtnDelSchedule" Grid.Row="3" Content="🗑 Usuń zaznaczone zadanie z harmonogramu" Height="25" Margin="0,6,0,0" Foreground="#EF4444" FontSize="11" Click="BtnDeleteSchedule_Click"/>
-                    </Grid>
-                </Border>
-            </TabItem>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="70"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtAlarmTime" Text="07:00" Height="26" TextAlignment="Center" FontWeight="Bold" FontSize="11" Margin="0,0,5,0"/>
+                                            <ComboBox x:Name="ComboAlarmStation" Grid.Column="1" DisplayMemberPath="Name" Height="26" FontSize="10.5" Margin="0,0,5,0"/>
+                                            <Button Grid.Column="2" Content="Zapisz" Padding="10,2" Height="26" FontSize="10.5" FontWeight="Bold" Click="BtnSaveAlarm_Click"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
 
-            <!-- TAB HISTORY -->
-            <TabItem x:Name="TabHistoryHeader" Header="🕒 Historia">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="8">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
+                                <Border Grid.Row="1" Background="#1F222B" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="4" Padding="6" Margin="0,0,0,5">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,4">
+                                            <TextBlock x:Name="LblPlannerTitle" Text="📅 Harmonogram DVR (MP3)" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+                                            <CheckBox x:Name="ChkDvrAutoSplit" Content="Auto-dzielenie utworów" Foreground="#F59E0B" FontSize="10" HorizontalAlignment="Right" IsChecked="True" Checked="ChkDvrAutoSplit_Changed" Unchecked="ChkDvrAutoSplit_Changed"/>
+                                        </DockPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="60"/>
+                                                <ColumnDefinition Width="55"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox x:Name="ComboDvrDay" Height="26" FontSize="10.5" Margin="0,0,4,0" SelectedIndex="0">
+                                                <ComboBoxItem Content="Codziennie" Tag="EVERYDAY"/>
+                                                <ComboBoxItem Content="Poniedziałek" Tag="1"/>
+                                                <ComboBoxItem Content="Wtorek" Tag="2"/>
+                                                <ComboBoxItem Content="Środa" Tag="3"/>
+                                                <ComboBoxItem Content="Czwartek" Tag="4"/>
+                                                <ComboBoxItem Content="Piątek" Tag="5"/>
+                                                <ComboBoxItem Content="Sobota" Tag="6"/>
+                                                <ComboBoxItem Content="Niedziela" Tag="0"/>
+                                            </ComboBox>
+                                            <TextBox x:Name="TxtDvrTime" Grid.Column="1" Text="20:00" TextAlignment="Center" FontSize="10.5" Height="26" Margin="0,0,4,0"/>
+                                            <TextBox x:Name="TxtDvrDuration" Grid.Column="2" Text="60" TextAlignment="Center" FontSize="10.5" Height="26" Margin="0,0,4,0"/>
+                                            <Button x:Name="BtnAddSchedule" Grid.Column="3" Content="➕ Dodaj" Height="26" FontWeight="Bold" FontSize="10.5" Click="BtnAddScheduleCurrent_Click"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
 
-                        <Grid Grid.Row="0" Margin="0,0,0,6">
-                            <TextBox x:Name="TxtFilterHistory" Height="26" TextChanged="TxtFilterHistory_TextChanged" Padding="6,3"/>
-                            <TextBlock x:Name="TxtHistoryPlaceholder" Text="🔍 Filtruj po dacie (np. 2026-11-15), stacji lub tytule..." FontSize="10" Foreground="#64748B" IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                        </Grid>
+                                <ListBox Grid.Row="2" x:Name="ListSchedules" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="7,4" Background="#20232C" CornerRadius="4" Margin="0,0,0,2">
+                                                <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" Foreground="#00FF66" FontSize="11"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Button x:Name="BtnDelSchedule" Grid.Row="3" Content="🗑 Usuń zaznaczone zadanie" Height="23" Margin="0,4,0,0" Foreground="#EF4444" FontSize="10.5" Click="BtnDeleteSchedule_Click"/>
+                            </Grid>
+                        </Border>
+                    </TabItem>
 
-                        <ListBox Grid.Row="1" x:Name="ListHistory" Background="Transparent" BorderThickness="0">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Padding="8,6" Background="#191920" CornerRadius="6" Margin="0,0,0,4">
-                                        <TextBlock Text="{Binding DisplayText}" Foreground="#FAFAFA" TextTrimming="CharacterEllipsis"/>
-                                    </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                    <!-- TAB 5: HISTORIA & STATYSTYKI SŁUCHANIA -->
+                    <TabItem x:Name="TabHistoryHeader" Header="🕒 Historia">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="6">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
 
-                        <UniformGrid Grid.Row="2" Columns="4" Margin="0,6,0,0">
-                            <Button x:Name="BtnSearchYT" Content="▶ Szukaj na YouTube" Height="28" Margin="0,0,3,0" FontSize="10.5" Click="BtnSearchYouTube_Click"/>
-                            <Button x:Name="BtnExportHistCsv" Content="📊 Eksport CSV" Height="28" Margin="3,0,3,0" FontSize="10.5" Click="BtnExportHistoryCsv_Click"/>
-                            <Button x:Name="BtnExportHistTxt" Content="📄 Eksport TXT" Height="28" Margin="3,0,3,0" FontSize="10.5" Click="BtnExportHistoryTxt_Click"/>
-                            <Button x:Name="BtnClearHist" Content="🗑 Wyczyść" Height="28" Margin="3,0,0,0" FontSize="10.5" Foreground="#EF4444" Click="BtnClearHistory_Click"/>
-                        </UniformGrid>
-                    </Grid>
-                </Border>
-            </TabItem>
+                                <!-- Listening Stats Banner -->
+                                <Border Grid.Row="0" Background="#1F222B" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="4" Padding="6,4" Margin="0,0,0,5">
+                                    <TextBlock x:Name="TxtListeningStats" Text="📈 Czas z radiem: 0m • Top stacja: brak • Polubione: 0" FontSize="10.5" Foreground="#38BDF8" TextWrapping="Wrap"/>
+                                </Border>
 
-            <!-- TAB TIMER -->
-            <TabItem x:Name="TabTimerHeader" Header="⏱ Timer">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="14">
-                    <StackPanel>
-                        <TextBlock x:Name="LblTimerTitle" Text="Wyłącznik Czasowy (Sleep Timer)" FontWeight="Bold" Margin="0,0,0,8"/>
-                        <WrapPanel Margin="0,0,0,12">
-                            <Button Content="15 min" Padding="12,6" Margin="0,0,6,6" Click="Timer15_Click"/>
-                            <Button Content="30 min" Padding="12,6" Margin="0,0,6,6" Click="Timer30_Click"/>
-                            <Button Content="45 min" Padding="12,6" Margin="0,0,6,6" Click="Timer45_Click"/>
-                            <Button Content="60 min" Padding="12,6" Margin="0,0,6,6" Click="Timer60_Click"/>
-                        </WrapPanel>
-                        <CheckBox x:Name="ChkShutdownPc" Content="Wyłącz komputer po upływie czasu" Foreground="#A1A1AA" FontSize="11" Margin="0,0,0,12"/>
-                        <Button x:Name="BtnCancelTimer" Content="Anuluj aktywny timer" Height="28" Background="#26262F" Foreground="#EF4444" Click="BtnCancelTimer_Click"/>
-                    </StackPanel>
-                </Border>
-            </TabItem>
+                                <Grid Grid.Row="1" Margin="0,0,0,5">
+                                    <TextBox x:Name="TxtFilterHistory" Height="26" FontSize="11" TextChanged="TxtFilterHistory_TextChanged"/>
+                                    <TextBlock x:Name="TxtHistoryPlaceholder" Text="🔍 Filtruj historię utworów..." FontSize="10" Foreground="#64748B" IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                </Grid>
 
-            <!-- TAB SHOPPING / VINYL DEALS -->
-            <TabItem Header="💿 Płyty (Sklepy)">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="12">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="💿 Oferty płytowe (Allegro • eBay • iMusic.pl)" FontWeight="Bold" FontSize="12" Foreground="#38BDF8" Margin="0,0,0,8"/>
-                        <DockPanel Grid.Row="1" Margin="0,0,0,8">
-                            <TextBox x:Name="TxtShopQuery" Text="" Height="28" Margin="0,0,6,0" GotFocus="TxtCustom_GotFocus"/>
-                            <Button x:Name="BtnShopSearch" Content="🔍 Szukaj w sklepach" Width="130" Height="28" Background="#38BDF8" Foreground="#09090B" FontWeight="Bold" Click="BtnShopSearch_Click"/>
-                        </DockPanel>
-                        <ListBox Grid.Row="2" x:Name="ListShopOffers" Background="Transparent" BorderThickness="0" MouseDoubleClick="ListShopOffers_MouseDoubleClick">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Padding="10,8" Background="#191920" CornerRadius="6" Margin="0,0,0,4" Cursor="Hand">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Border Background="#22222C" CornerRadius="4" Padding="6,2" Margin="0,0,6,0">
-                                                    <TextBlock Text="{Binding ConditionLabel}" FontSize="10" FontWeight="Bold" Foreground="#10B981"/>
-                                                </Border>
-                                                <TextBlock Text="{Binding Price, StringFormat='{} {0:N2}'}" FontWeight="Bold" FontSize="13" Foreground="#38BDF8" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding Currency}" FontSize="10" Foreground="#A1A1AA" VerticalAlignment="Center" Margin="3,0,0,0"/>
+                                <ListBox Grid.Row="2" x:Name="ListHistory" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="7,4" Background="#20232C" CornerRadius="4" Margin="0,0,0,3">
+                                                <TextBlock Text="{Binding DisplayText}" FontSize="11" Foreground="#FAFAFA" TextTrimming="CharacterEllipsis"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <UniformGrid Grid.Row="3" Columns="4" Margin="0,5,0,0">
+                                    <Button x:Name="BtnSearchYT" Content="▶ YouTube" Height="25" Margin="0,0,2,0" FontSize="10" Click="BtnSearchYouTube_Click"/>
+                                    <Button x:Name="BtnExportHistCsv" Content="📊 CSV" Height="25" Margin="2,0,2,0" FontSize="10" Click="BtnExportHistoryCsv_Click"/>
+                                    <Button x:Name="BtnExportHistTxt" Content="📄 TXT" Height="25" Margin="2,0,2,0" FontSize="10" Click="BtnExportHistoryTxt_Click"/>
+                                    <Button x:Name="BtnClearHist" Content="🗑 Wyczyść" Height="25" Margin="2,0,0,0" FontSize="10" Foreground="#EF4444" Click="BtnClearHistory_Click"/>
+                                </UniformGrid>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 6: SHOPPING / VINYL DEALS -->
+                    <TabItem Header="💿 Płyty">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="💿 Katalog płyt (Allegro • eBay • iMusic.pl — od najtańszej)" FontWeight="Bold" FontSize="11" Margin="0,0,0,5"/>
+                                <DockPanel Grid.Row="1" Margin="0,0,0,5">
+                                    <Button x:Name="BtnShopSearch" DockPanel.Dock="Right" Content="🔍 Szukaj płyt" Width="110" Height="28" FontSize="11" FontWeight="Bold" Click="BtnShopSearch_Click"/>
+                                    <TextBox x:Name="TxtShopQuery" Text="" Height="28" FontSize="11" Margin="0,0,6,0" GotFocus="TxtCustom_GotFocus"/>
+                                </DockPanel>
+                                <TextBlock Grid.Row="2" x:Name="TxtResolvedAlbumInfo" Text="Wybierz stację lub wpisz wykonawcę — kliknij dwukrotnie ofertę" FontSize="10.5" Foreground="#10B981" Margin="0,0,0,6"/>
+                                <ListBox Grid.Row="3" x:Name="ListShopOffers" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="ListShopOffers_MouseDoubleClick">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="8,6" Background="#20232C" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="4" Margin="0,0,0,4" Cursor="Hand">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="11" Foreground="#FAFAFA" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="9.5" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Background="#12141A" CornerRadius="3" Padding="5,2" Margin="0,0,5,0">
+                                                            <TextBlock Text="{Binding FormatBadge}" FontSize="9" FontWeight="Bold" Foreground="#10B981"/>
+                                                        </Border>
+                                                        <TextBlock Text="↗" FontWeight="Bold" FontSize="12" Foreground="#38BDF8" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 7: POLUBIONE UTWORY (PEREŁKI) -->
+                    <TabItem Header="❤️ Polubione">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="6">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="❤️ Zapisane perełki (kliknij ❤ na wyświetlaczu podczas słuchania)" FontWeight="Bold" FontSize="10.5" Foreground="#F43F5E" Margin="0,0,0,5"/>
+                                <ListBox Grid.Row="1" x:Name="ListLikedTracks" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="7,5" Background="#20232C" CornerRadius="4" Margin="0,0,0,3">
+                                                <TextBlock Text="{Binding DisplayText}" FontSize="11" Foreground="#FAFAFA" TextTrimming="CharacterEllipsis"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <UniformGrid Grid.Row="2" Columns="5" Margin="0,5,0,0">
+                                    <Button Content="💿 Płyta" Height="25" Margin="0,0,2,0" FontSize="10" Click="BtnLikedShop_Click"/>
+                                    <Button Content="▶ YT" Height="25" Margin="2,0,2,0" FontSize="10" Click="BtnLikedYt_Click"/>
+                                    <Button Content="📝 Tekst" Height="25" Margin="2,0,2,0" FontSize="10" Click="BtnLikedLyrics_Click"/>
+                                    <Button Content="📄 Eksport" Height="25" Margin="2,0,2,0" FontSize="10" Click="BtnLikedExport_Click"/>
+                                    <Button Content="🗑 Usuń" Height="25" Margin="2,0,0,0" FontSize="10" Foreground="#EF4444" Click="BtnLikedDelete_Click"/>
+                                </UniformGrid>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 8: TEKSTY PIOSENEK (LYRICS) -->
+                    <TabItem Header="📝 Tekst">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <DockPanel Grid.Row="0" Margin="0,0,0,5">
+                                    <Button x:Name="BtnFetchLyrics" DockPanel.Dock="Right" Content="🔍 Pobierz tekst" Width="115" Height="26" FontSize="10.5" FontWeight="Bold" Click="BtnFetchLyrics_Click"/>
+                                    <TextBox x:Name="TxtLyricsQuery" Height="26" FontSize="11" Margin="0,0,6,0"/>
+                                </DockPanel>
+                                <TextBlock Grid.Row="1" x:Name="TxtLyricsTitle" Text="Teksty piosenek (LRCLIB)" FontWeight="Bold" FontSize="11" Foreground="#38BDF8" Margin="0,0,0,5"/>
+                                <TextBox Grid.Row="2" x:Name="TxtLyricsBody" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" FontSize="11.5" Background="#12141A" Foreground="#E2E8F0" Padding="8"/>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 9: PODCASTY (RSS) -->
+                    <TabItem Header="🎙 Podcasty">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <DockPanel Grid.Row="0" Margin="0,0,0,5">
+                                    <Button Content="➕ Dodaj RSS" DockPanel.Dock="Right" Width="90" Height="26" FontSize="10.5" FontWeight="Bold" Click="BtnAddPodcastFeed_Click"/>
+                                    <TextBox x:Name="TxtNewPodcastRss" Text="Wklej link RSS podcastu (https://...)..." Foreground="#A1A1AA" Height="26" FontSize="10.5" Margin="0,0,5,0" GotFocus="TxtCustom_GotFocus"/>
+                                </DockPanel>
+
+                                <DockPanel Grid.Row="1" Margin="0,0,0,5">
+                                    <Button Content="🗑" DockPanel.Dock="Right" Width="28" Height="26" Foreground="#EF4444" Margin="4,0,0,0" Click="BtnDeletePodcastFeed_Click" ToolTip="Usuń wybrany kanał RSS"/>
+                                    <Button Content="🔄" DockPanel.Dock="Right" Width="28" Height="26" Margin="4,0,0,0" Click="BtnRefreshPodcast_Click" ToolTip="Odśwież odcinki"/>
+                                    <ComboBox x:Name="ComboPodcastFeeds" DisplayMemberPath="Name" Height="26" FontSize="10.5" SelectionChanged="ComboPodcastFeeds_SelectionChanged"/>
+                                </DockPanel>
+
+                                <ListBox Grid.Row="2" x:Name="ListPodcastEpisodes" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="ListPodcastEpisodes_MouseDoubleClick">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="7,5" Background="#20232C" CornerRadius="4" Margin="0,0,0,3" Cursor="Hand">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="11" Foreground="#FAFAFA" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Subtitle}" FontSize="9.5" Foreground="#94A3B8"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <Button Grid.Row="3" Content="▶ Odtwórz zaznaczony odcinek (z 12-Band EQ)" Height="25" Margin="0,5,0,0" FontWeight="Bold" FontSize="10.5" Click="BtnPlayEpisode_Click"/>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 10: TIMER -->
+                    <TabItem x:Name="TabTimerHeader" Header="⏱ Timer">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="12">
+                            <StackPanel>
+                                <TextBlock x:Name="LblTimerTitle" Text="Wyłącznik Czasowy (Sleep Timer)" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <WrapPanel Margin="0,0,0,10">
+                                    <Button Content="15 min" Padding="12,5" Margin="0,0,6,6" Click="Timer15_Click"/>
+                                    <Button Content="30 min" Padding="12,5" Margin="0,0,6,6" Click="Timer30_Click"/>
+                                    <Button Content="45 min" Padding="12,5" Margin="0,0,6,6" Click="Timer45_Click"/>
+                                    <Button Content="60 min" Padding="12,5" Margin="0,0,6,6" Click="Timer60_Click"/>
+                                </WrapPanel>
+                                <CheckBox x:Name="ChkShutdownPc" Content="Wyłącz komputer po upływie czasu" Foreground="#A1A1AA" FontSize="11" Margin="0,0,0,10"/>
+                                <Button x:Name="BtnCancelTimer" Content="Anuluj aktywny timer" Height="26" Foreground="#EF4444" Click="BtnCancelTimer_Click"/>
+                            </StackPanel>
+                        </Border>
+                    </TabItem>
+
+                    <!-- TAB 11: OPCJE, CUSTOM LED SKIN, OPACITY & EDGE SNAP -->
+                    <TabItem x:Name="TabOptionsHeader" Header="⚙ Opcje">
+                        <Border Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="0,4,4,4" Padding="10">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock Text="🎨 Skórka Winamp &amp; Język interfejsu" FontWeight="Bold" Margin="0,0,0,6"/>
+                                    <UniformGrid Columns="2" Margin="0,0,0,8">
+                                        <ComboBox x:Name="ComboSkinOptions" Height="26" FontSize="10.5" Margin="0,0,4,0" SelectionChanged="ComboSkinOptions_SelectionChanged">
+                                            <ComboBoxItem Content="1. Winamp Classic 1998"/>
+                                            <ComboBoxItem Content="2. Neon Studio / Matrix OGŚ"/>
+                                            <ComboBoxItem Content="3. Vintage Tube &amp; Brass"/>
+                                            <ComboBoxItem Content="4. Własna Skórka (Custom LED)"/>
+                                        </ComboBox>
+                                        <ComboBox x:Name="ComboLangOptions" Height="26" FontSize="10.5" Margin="4,0,0,0" SelectionChanged="ComboLang_SelectionChanged">
+                                            <ComboBoxItem Content="🇵🇱 Polski (PL)"/>
+                                            <ComboBoxItem Content="🇬🇧 English (EN)"/>
+                                            <ComboBoxItem Content="🇱🇹 Lietuvių (LT)"/>
+                                            <ComboBoxItem Content="🇩🇪 Deutsch (DE)"/>
+                                        </ComboBox>
+                                    </UniformGrid>
+
+                                    <!-- 4th Slot Custom LED Skin Builder -->
+                                    <Border Background="#1F222B" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="4" Padding="6" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="✨ Kreator Własnej Skórki (4. slot – Custom LED)" FontWeight="Bold" FontSize="10.5" Foreground="#F472B6" Margin="0,0,0,4"/>
+                                            <Grid Margin="0,0,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Obudowa:" FontSize="10" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                                <TextBox x:Name="TxtCustomChassisHex" Grid.Column="1" Text="#1A1B26" Height="24" FontSize="10.5" Margin="0,0,6,0"/>
+                                                <TextBlock Grid.Column="2" Text="LED:" FontSize="10" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                                <TextBox x:Name="TxtCustomLedHex" Grid.Column="3" Text="#FF2E97" Height="24" FontSize="10.5" Margin="0,0,6,0"/>
+                                                <Button Grid.Column="4" Content="Zastosuj" Padding="8,2" Height="24" FontSize="10" FontWeight="Bold" Click="BtnApplyCustomSkin_Click"/>
+                                            </Grid>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Szybkie LED:" FontSize="9.5" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <Button Content="Synth Pink" Padding="5,1" FontSize="9.5" Margin="0,0,4,0" Click="BtnQuickLedColor_Click" Tag="#FF2E97"/>
+                                                <Button Content="Laser Red" Padding="5,1" FontSize="9.5" Margin="0,0,4,0" Click="BtnQuickLedColor_Click" Tag="#FF3B30"/>
+                                                <Button Content="Cyber Violet" Padding="5,1" FontSize="9.5" Margin="0,0,4,0" Click="BtnQuickLedColor_Click" Tag="#C084FC"/>
+                                                <Button Content="Ice White" Padding="5,1" FontSize="9.5" Click="BtnQuickLedColor_Click" Tag="#F8FAFC"/>
                                             </StackPanel>
-                                            <TextBlock Text="{Binding Title}" FontWeight="Medium" Foreground="#FAFAFA" MaxWidth="250" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                        </DockPanel>
+                                        </StackPanel>
                                     </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Grid>
-                </Border>
-            </TabItem>
 
-            <!-- TAB OPTIONS -->
-            <TabItem x:Name="TabOptionsHeader" Header="⚙ Opcje">
-                <Border Background="#CC121216" CornerRadius="0,6,6,6" Padding="14">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <TextBlock Text="Wygląd i uruchamianie systemu" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8"/>
-                            
-                            <TextBlock x:Name="LblLangSelect" Text="Język interfejsu / Language / Sprache:" FontSize="11" Foreground="#A1A1AA" Margin="0,0,0,4"/>
-                            <ComboBox x:Name="ComboLangOptions" Width="170" HorizontalAlignment="Left" Height="28" Margin="0,0,0,10" SelectionChanged="ComboLang_SelectionChanged" Background="#1E1E24" Foreground="White">
-                                <ComboBoxItem Content="🇵🇱 Polski (PL)"/>
-                                <ComboBoxItem Content="🇬🇧 English (EN)"/>
-                                <ComboBoxItem Content="🇱🇹 Lietuvių (LT)"/>
-                                <ComboBoxItem Content="🇩🇪 Deutsch (DE)"/>
-                            </ComboBox>
+                                    <!-- Opacity & Window Ergonomics -->
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="🌫 Przezroczystość:" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Slider x:Name="SliderOpacity" Grid.Column="1" Minimum="0.45" Maximum="1.0" Value="1.0" VerticalAlignment="Center" ValueChanged="SliderOpacity_ValueChanged"/>
+                                        <TextBlock x:Name="TxtOpacityVal" Grid.Column="2" Text="100%" FontSize="10.5" Width="36" TextAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
 
-                            <CheckBox x:Name="ChkDarkTheme" Content="Ciemny motyw interfejsu (Dark Mode OGŚ)" Foreground="#FAFAFA" FontSize="11" Margin="0,0,0,8" Checked="ChkDarkTheme_Changed" Unchecked="ChkDarkTheme_Changed" IsChecked="True"/>
-                            <CheckBox x:Name="ChkAutostart" Content="Uruchamiaj RADYJKO PRO razem z systemem Windows" Foreground="#FAFAFA" FontSize="11" Margin="0,0,0,8" Checked="ChkAutostart_Changed" Unchecked="ChkAutostart_Changed"/>
-                            <CheckBox x:Name="ChkResumeStartup" Content="Wznów odtwarzanie ostatniej stacji po starcie" Foreground="#FAFAFA" FontSize="11" Margin="0,0,0,8" Checked="ChkResumeStartup_Changed" Unchecked="ChkResumeStartup_Changed"/>
-                            <CheckBox x:Name="ChkCoverArt" Content="Okładki albumów na żywo (iTunes + Windows OSD)" Foreground="#FAFAFA" FontSize="11" Margin="0,0,0,12" Checked="ChkCoverArt_Changed" Unchecked="ChkCoverArt_Changed" IsChecked="True"/>
-                            
-                            <Separator Background="#222228" Margin="0,0,0,12"/>
-                            <TextBlock Text="Zarządzanie stacjami (Kopia zapasowa):" FontWeight="Bold" FontSize="12" Foreground="#FAFAFA" Margin="0,0,0,6"/>
-                            <UniformGrid Columns="2" Margin="0,0,0,14">
-                                <Button x:Name="BtnExportFavs" Content="📤 Eksportuj stacje (JSON)" Height="30" Margin="0,0,4,0" Click="BtnExportFavorites_Click"/>
-                                <Button x:Name="BtnImportFavs" Content="📥 Importuj stacje (JSON)" Height="30" Margin="4,0,0,0" Click="BtnImportFavorites_Click"/>
-                            </UniformGrid>
+                                    <UniformGrid Columns="2" Margin="0,0,0,6">
+                                        <CheckBox x:Name="ChkAlwaysOnTop" Content="📌 Zawsze na wierzchu" Foreground="#FAFAFA" FontSize="10.5" Checked="ChkAlwaysOnTop_Changed" Unchecked="ChkAlwaysOnTop_Changed"/>
+                                        <CheckBox x:Name="ChkEdgeSnap" Content="🧲 Przyciąganie do krawędzi" Foreground="#FAFAFA" FontSize="10.5" IsChecked="True" Checked="ChkEdgeSnap_Changed" Unchecked="ChkEdgeSnap_Changed"/>
+                                    </UniformGrid>
 
-                            <Separator Background="#222228" Margin="0,0,0,12"/>
-                            <TextBlock Text="Nagrania audycji (Audio DVR):" FontWeight="Bold" FontSize="12" Foreground="#FAFAFA" Margin="0,0,0,6"/>
-                            <DockPanel Margin="0,2,0,0">
-                                <Button x:Name="BtnOpenRecs" Content="📂 Folder nagrań (MP3)" Height="30" Width="200" HorizontalAlignment="Left" Click="BtnOpenRecordsFolder_Click"/>
-                            </DockPanel>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Border>
-            </TabItem>
-        </TabControl>
+                                    <CheckBox x:Name="ChkAutostart" Content="Uruchamiaj RADYJKO PRO razem z systemem Windows" Foreground="#FAFAFA" FontSize="10.5" Margin="0,0,0,5" Checked="ChkAutostart_Changed" Unchecked="ChkAutostart_Changed"/>
+                                    <CheckBox x:Name="ChkResumeStartup" Content="Wznów odtwarzanie ostatniej stacji po starcie" Foreground="#FAFAFA" FontSize="10.5" Margin="0,0,0,5" Checked="ChkResumeStartup_Changed" Unchecked="ChkResumeStartup_Changed"/>
+                                    <CheckBox x:Name="ChkCoverArt" Content="Okładki albumów na żywo (iTunes + Windows OSD)" Foreground="#FAFAFA" FontSize="10.5" Margin="0,0,0,8" Checked="ChkCoverArt_Changed" Unchecked="ChkCoverArt_Changed" IsChecked="True"/>
+                                    
+                                    <UniformGrid Columns="3">
+                                        <Button x:Name="BtnExportFavs" Content="📤 Eksport stacji" Height="25" FontSize="10" Margin="0,0,3,0" Click="BtnExportFavorites_Click"/>
+                                        <Button x:Name="BtnImportFavs" Content="📥 Import stacji" Height="25" FontSize="10" Margin="2,0,2,0" Click="BtnImportFavorites_Click"/>
+                                        <Button x:Name="BtnOpenRecs" Content="📂 Folder MP3" Height="25" FontSize="10" Margin="3,0,0,0" Click="BtnOpenRecordsFolder_Click"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </TabItem>
+                </TabControl>
+            </Grid>
 
-        <!-- FOOTER -->
-        <Border Grid.Row="5" Background="#CC141418" CornerRadius="6" Padding="8,5" Margin="0,8,0,0">
-            <DockPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="TxtDiagCodec" Text="MP3" FontSize="10" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="TxtDiagBitrate" Text="128 kbps" FontSize="10" Foreground="#A1A1AA" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="TxtRecordingIndicator" Text="" FontSize="10" Foreground="#EF4444" FontWeight="Bold" Margin="6,0,0,0"/>
-                </StackPanel>
-                <TextBlock Text="RADYJKO PRO 5.0.0 FINAL • OGŚ" FontSize="10" Foreground="#52525B" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-            </DockPanel>
-        </Border>
-    </Grid>
+            <!-- WINAMP COMPACT STATUS BAR -->
+            <Border x:Name="FooterBar" Grid.Row="4" Background="#181A20" BorderBrush="#3B404C" BorderThickness="1" CornerRadius="4" Padding="6,3" Margin="0,4,0,0">
+                <DockPanel>
+                    <TextBlock x:Name="TxtHintMenu" Text="PPM / ☰ MENU • Kliknij widmo: FFT/Oscyloskop • Ctrl+Alt+1..5" FontSize="9" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtFooterVersion" Text="RADYJKO PRO 6.0.0 FINAL • OGŚ" FontSize="9.5" FontWeight="Bold" Foreground="#86EFAC" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
 </Window>

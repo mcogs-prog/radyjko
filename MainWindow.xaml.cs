@@ -1,17 +1,23 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using Brushes = System.Windows.Media.Brushes;
+using FontFamily = System.Windows.Media.FontFamily;
+using Point = System.Windows.Point;
 
 namespace RADYJKO;
 
@@ -24,21 +30,29 @@ public partial class MainWindow : Window
     private readonly WebRemoteServer _webRemote = new();
     private readonly GlobalHotkeys _hotkeys = new();
     private readonly WindowsSmtcService _smtc = new();
-    private readonly UserSettings _settings;
+    private readonly UserSettings _settings = new();
     private readonly DispatcherTimer _alarmTimer = new() { Interval = TimeSpan.FromSeconds(10) };
     private readonly DispatcherTimer _timeShiftUiTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly DispatcherTimer _marqueeTimer = new() { Interval = TimeSpan.FromMilliseconds(35) };
+    private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+
     private string _lastAlarmTriggeredMinute = string.Empty;
     private string _lastDvrTriggeredMinute = string.Empty;
+    private double _marqueeOffset = 0;
+    private bool _isSnapping = false;
 
     private ObservableCollection<Station> _favorites = new();
     private ObservableCollection<HistoryEntry> _history = new();
+    private ObservableCollection<HistoryEntry> _likedTracks = new();
     private ObservableCollection<ScheduledRecording> _schedules = new();
     private ObservableCollection<CustomEqPreset> _userPresets = new();
+    private ObservableCollection<PodcastFeed> _podcastFeeds = new();
+    private ObservableCollection<PodcastEpisode> _podcastEpisodes = new();
 
     private Station? _currentStation;
     private string _currentTrack = string.Empty;
     private string? _currentCoverUrl;
-    private bool _isMiniPlayerMode = false;
+    private bool _isToolsDrawerOpen = false;
     private MicroWindow? _microWindow;
     private BitmapImage? _currentCover;
     private System.Windows.Forms.NotifyIcon? _trayIcon;
@@ -48,31 +62,45 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        _settings = SettingsManager.Load();
         InitializeComponent();
-        
+
         try
         {
-            _settings = SettingsManager.Load();
+            // _settings już wczytane przed InitializeComponent()
             ChkAlarmEnabled.IsChecked = _settings.AlarmEnabled;
             TxtAlarmTime.Text = string.IsNullOrWhiteSpace(_settings.AlarmTime) ? "07:00" : _settings.AlarmTime;
             ChkDvrAutoSplit.IsChecked = _settings.DvrAutoSplitTracks;
             _recorder.AutoSplitOnTrackChange = _settings.DvrAutoSplitTracks;
-            ChkDarkTheme.IsChecked = _settings.DarkTheme;
             ChkAutostart.IsChecked = _settings.AutostartEnabled;
             ChkResumeStartup.IsChecked = _settings.ResumeOnStartup;
             ChkNightCompressor.IsChecked = _settings.EnableNightCompressor;
+            ChkAlwaysOnTop.IsChecked = _settings.AlwaysOnTop;
+            ChkEdgeSnap.IsChecked = _settings.EnableEdgeSnap;
+            TxtCustomChassisHex.Text = _settings.CustomChassisHex;
+            TxtCustomLedHex.Text = _settings.CustomLedHex;
 
-            int langIdx = 0;
-            if (_settings.Language == "EN") langIdx = 1;
-            else if (_settings.Language == "LT") langIdx = 2;
-            else if (_settings.Language == "DE") langIdx = 3;
+            Topmost = _settings.AlwaysOnTop;
+            Opacity = Math.Clamp(_settings.WindowOpacity, 0.45, 1.0);
+            SliderOpacity.Value = Opacity;
+            TxtOpacityVal.Text = $"{(int)(Opacity * 100)}%";
 
-            ComboLang.SelectedIndex = langIdx;
+            int langIdx = _settings.Language switch
+            {
+                "EN" => 1,
+                "LT" => 2,
+                "DE" => 3,
+                _ => 0
+            };
+
             ComboLangOptions.SelectedIndex = langIdx;
+            ComboSkinOptions.SelectedIndex = Math.Clamp((int)_settings.SelectedSkin, 0, 3);
 
-            _isInitializing = false;
+            // _isInitializing zostanie wyłączone po wczytaniu suwaków i przełączników
             ApplyLocalization(_settings.Language);
-            ApplyTheme(_settings.DarkTheme);
+            ApplyWinampSkin(_settings.SelectedSkin);
+            ApplyVisualizerMode(_settings.VisualizerMode, false);
+            SetToolsDrawerState(_settings.IsToolsDrawerOpen, false);
 
             InitializeTray();
             InitializeWebRemote();
@@ -81,13 +109,20 @@ public partial class MainWindow : Window
             _favorites = new ObservableCollection<Station>(StationStorage.LoadFavorites());
             _schedules = new ObservableCollection<ScheduledRecording>(_settings.Schedules);
             _history = new ObservableCollection<HistoryEntry>(_settings.TrackHistory);
+            _likedTracks = new ObservableCollection<HistoryEntry>(_settings.LikedTracks);
             _userPresets = new ObservableCollection<CustomEqPreset>(_settings.UserEqPresets);
+            _podcastFeeds = new ObservableCollection<PodcastFeed>(_settings.PodcastFeeds);
 
             ListFavorites.ItemsSource = _favorites;
             ComboAlarmStation.ItemsSource = _favorites;
             ListHistory.ItemsSource = _history;
+            ListLikedTracks.ItemsSource = _likedTracks;
             ListSchedules.ItemsSource = _schedules;
             ComboUserPresets.ItemsSource = _userPresets;
+            ComboPodcastFeeds.ItemsSource = _podcastFeeds;
+            ListPodcastEpisodes.ItemsSource = _podcastEpisodes;
+
+            if (_podcastFeeds.Count > 0) ComboPodcastFeeds.SelectedIndex = 0;
 
             if (!string.IsNullOrEmpty(_settings.AlarmStationUrl))
                 ComboAlarmStation.SelectedItem = _favorites.FirstOrDefault(s => s.StreamUrl == _settings.AlarmStationUrl);
@@ -117,6 +152,8 @@ public partial class MainWindow : Window
             ChkAutoLeveler.IsChecked = _settings.EnableAutoLeveler;
             ChkCoverArt.IsChecked = _settings.EnableCoverArt;
 
+            _isInitializing = false;
+
             _player.PlaybackStateChanged += status => Dispatcher.Invoke(() => TxtStatus.Text = status);
             _player.TrackChanged += OnTrackChanged;
             _player.DiagnosticsChanged += diag => Dispatcher.Invoke(() =>
@@ -125,6 +162,7 @@ public partial class MainWindow : Window
                 TxtDiagBitrate.Text = diag.Bitrate;
             });
             _player.SpectrumData += bands => Dispatcher.Invoke(() => UpdateVisualizer(bands));
+            _player.WaveformData += wave => Dispatcher.Invoke(() => UpdateOscilloscope(wave));
             _player.VuMeterData += (l, r) => Dispatcher.Invoke(() =>
             {
                 VuLeft.Value = Math.Clamp(l * 1.4, 0, 1);
@@ -136,15 +174,16 @@ public partial class MainWindow : Window
                 if (isRec)
                 {
                     BtnRecord.Content = "⏹ STOP";
-                    BtnRecord.Foreground = System.Windows.Media.Brushes.White;
-                    BtnRecord.Background = System.Windows.Media.Brushes.Red;
-                    TxtRecordingIndicator.Text = "● DVR REC";
+                    BtnRecord.Foreground = Brushes.White;
+                    BtnRecord.Background = Brushes.Red;
+                    TxtRecordingIndicator.Text = "● REC";
                 }
                 else
                 {
+                    var pal = SkinManager.GetPalette(_settings.SelectedSkin, _settings.CustomChassisHex, _settings.CustomLedHex);
                     BtnRecord.Content = "⏺ REC";
-                    BtnRecord.Foreground = System.Windows.Media.Brushes.Red;
-                    BtnRecord.Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFrom("#1E1E24")!;
+                    BtnRecord.Foreground = Brushes.Red;
+                    BtnRecord.Background = SkinManager.ToBrush(pal.ButtonBg);
                     TxtRecordingIndicator.Text = string.Empty;
                 }
             });
@@ -158,7 +197,11 @@ public partial class MainWindow : Window
                 }
                 else { TxtSleepStatus.Text = string.Empty; }
             });
-            _sleepTimer.Elapsed += () => Dispatcher.Invoke(() => { _player.Stop(); BtnTogglePlay.Content = Localization.Get(_settings.Language, "Play"); });
+            _sleepTimer.Elapsed += () => Dispatcher.Invoke(() =>
+            {
+                _player.Stop();
+                BtnTogglePlay.Content = Localization.Get(_settings.Language, "Play");
+            });
 
             _alarmTimer.Tick += SchedulerAndAlarm_Tick;
             _alarmTimer.Start();
@@ -166,13 +209,24 @@ public partial class MainWindow : Window
             _timeShiftUiTimer.Tick += (s, e) => UpdateTimeShiftUi();
             _timeShiftUiTimer.Start();
 
+            _marqueeTimer.Tick += MarqueeTimer_Tick;
+            _marqueeTimer.Start();
+
+            _statsTimer.Tick += StatsTimer_Tick;
+            _statsTimer.Start();
+            UpdateListeningStatsUi();
+
             Loaded += (s, e) =>
             {
-                DwmHelper.ApplyWindowTheme(this, _settings.DarkTheme);
+                DwmHelper.ApplyWindowTheme(this, true);
                 _hotkeys.Register(this);
                 _hotkeys.OnPlayPause = TogglePlay;
                 _hotkeys.OnNextStation = PlayNextStation;
                 _hotkeys.OnPrevStation = PlayPrevStation;
+                _hotkeys.OnPresetStation = idx => Dispatcher.Invoke(() =>
+                {
+                    if (idx >= 0 && idx < _favorites.Count) PlayStation(_favorites[idx]);
+                });
 
                 if (_settings.ResumeOnStartup && !string.IsNullOrEmpty(_settings.LastStationUrl))
                 {
@@ -187,33 +241,580 @@ public partial class MainWindow : Window
         }
     }
 
+    // ==================== MARQUEE LED TICKER ====================
+    private void MarqueeTimer_Tick(object? sender, EventArgs e)
+    {
+        double textW = TxtTrackInfo.ActualWidth;
+        double canvasW = TickerCanvas.ActualWidth;
+        if (canvasW <= 10 || textW <= canvasW)
+        {
+            _marqueeOffset = 0;
+            Canvas.SetLeft(TxtTrackInfo, 0);
+            return;
+        }
+
+        _marqueeOffset -= 1.25;
+        if (_marqueeOffset < -textW - 20)
+            _marqueeOffset = canvasW;
+
+        Canvas.SetLeft(TxtTrackInfo, _marqueeOffset);
+    }
+
+    // ==================== MAGNETIC EDGE SNAPPING ====================
+    private void Window_LocationChanged(object? sender, EventArgs e)
+    {
+        if (_isInitializing || _isSnapping || !_settings.EnableEdgeSnap || WindowState != WindowState.Normal)
+            return;
+
+        const double snapThreshold = 18.0;
+        var area = SystemParameters.WorkArea;
+        double newLeft = Left;
+        double newTop = Top;
+
+        if (Math.Abs(Left - area.Left) <= snapThreshold) newLeft = area.Left;
+        else if (Math.Abs((Left + ActualWidth) - area.Right) <= snapThreshold) newLeft = area.Right - ActualWidth;
+
+        if (Math.Abs(Top - area.Top) <= snapThreshold) newTop = area.Top;
+        else if (Math.Abs((Top + ActualHeight) - area.Bottom) <= snapThreshold) newTop = area.Bottom - ActualHeight;
+
+        if (Math.Abs(newLeft - Left) > 0.5 || Math.Abs(newTop - Top) > 0.5)
+        {
+            _isSnapping = true;
+            Left = newLeft;
+            Top = newTop;
+            _isSnapping = false;
+        }
+    }
+
+    // ==================== VISUALIZER MODES (FFT / OSCILLOSCOPE / ECO) ====================
+    private void ApplyVisualizerMode(int mode, bool save = true)
+    {
+        _settings.VisualizerMode = mode % 3;
+        SpectrumBarsGrid.Visibility = _settings.VisualizerMode == 0 ? Visibility.Visible : Visibility.Collapsed;
+        OscilloscopeCanvas.Visibility = _settings.VisualizerMode == 1 ? Visibility.Visible : Visibility.Collapsed;
+        VisualizerOffBox.Visibility = _settings.VisualizerMode == 2 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (save) SettingsManager.Save(_settings);
+    }
+
+    private void VisualizerContainer_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        ApplyVisualizerMode((_settings.VisualizerMode + 1) % 3, true);
+    }
+
+    private void MenuCycleVisualizer_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyVisualizerMode((_settings.VisualizerMode + 1) % 3, true);
+    }
+
+    private void UpdateVisualizer(float[] bands)
+    {
+        if (_settings.VisualizerMode != 0 || bands.Length < 12) return;
+        Bar0.Value = bands[0]; Bar1.Value = bands[1]; Bar2.Value = bands[2]; Bar3.Value = bands[3];
+        Bar4.Value = bands[4]; Bar5.Value = bands[5]; Bar6.Value = bands[6]; Bar7.Value = bands[7];
+        Bar8.Value = bands[8]; Bar9.Value = bands[9]; Bar10.Value = bands[10]; Bar11.Value = bands[11];
+    }
+
+    private void UpdateOscilloscope(float[] wave)
+    {
+        if (_settings.VisualizerMode != 1 || wave.Length == 0) return;
+        double w = OscilloscopeCanvas.ActualWidth;
+        double h = OscilloscopeCanvas.ActualHeight;
+        if (w <= 10 || h <= 4) return;
+
+        var pts = new PointCollection(wave.Length);
+        double stepX = w / (wave.Length - 1);
+        double midY = h / 2.0;
+
+        for (int i = 0; i < wave.Length; i++)
+        {
+            double y = midY - (wave[i] * (midY - 2));
+            pts.Add(new Point(i * stepX, Math.Clamp(y, 1, h - 1)));
+        }
+        OscilloscopeLine.Points = pts;
+    }
+
+    // ==================== LISTENING STATS ====================
+    private void StatsTimer_Tick(object? sender, EventArgs e)
+    {
+        if (!_player.IsPlaying) return;
+        _settings.TotalListeningSeconds += 5;
+        string stName = _currentStation?.Name ?? "Radio";
+        if (_settings.StationListeningSeconds.ContainsKey(stName))
+            _settings.StationListeningSeconds[stName] += 5;
+        else
+            _settings.StationListeningSeconds[stName] = 5;
+
+        if (_settings.TotalListeningSeconds % 30 == 0)
+            SettingsManager.Save(_settings);
+
+        UpdateListeningStatsUi();
+    }
+
+    private void UpdateListeningStatsUi()
+    {
+        var ts = TimeSpan.FromSeconds(_settings.TotalListeningSeconds);
+        string timeStr = ts.TotalHours >= 1 ? $"{(int)ts.TotalHours}h {ts.Minutes}m" : $"{ts.Minutes}m {ts.Seconds}s";
+        string topStation = _settings.StationListeningSeconds.Count > 0
+            ? _settings.StationListeningSeconds.OrderByDescending(kv => kv.Value).First().Key
+            : "brak";
+
+        string topArtist = _history
+            .Select(h => h.Track.Contains(" - ") ? h.Track.Split(" - ")[0].Trim() : "")
+            .Where(a => !string.IsNullOrWhiteSpace(a))
+            .GroupBy(a => a)
+            .OrderByDescending(g => g.Count())
+            .Select(g => g.Key)
+            .FirstOrDefault() ?? "brak";
+
+        TxtListeningStats.Text = $"📈 Czas z radiem: {timeStr} • Top stacja: {topStation} • Top artysta: {topArtist} • ❤️ {_likedTracks.Count}";
+    }
+
+    // ==================== SKINS (3 WINAMP + 4TH CUSTOM LED) ====================
+    public void ApplyWinampSkin(WinampSkinType skin)
+    {
+        var p = SkinManager.GetPalette(skin, _settings.CustomChassisHex, _settings.CustomLedHex);
+        _settings.SelectedSkin = skin;
+        if (!_isInitializing) SettingsManager.Save(_settings);
+
+        var winBg = SkinManager.ToBrush(p.WindowBg);
+        var chassisBorder = SkinManager.ToBrush(p.ChassisBorder);
+        var headerBg = SkinManager.ToBrush(p.HeaderBg);
+        var lcdBg = SkinManager.ToBrush(p.LcdBg);
+        var lcdBorder = SkinManager.ToBrush(p.LcdBorder);
+        var lcdPrimary = SkinManager.ToBrush(p.LcdPrimaryText);
+        var lcdSecondary = SkinManager.ToBrush(p.LcdSecondaryText);
+        var accent = SkinManager.ToBrush(p.Accent);
+        var accentText = SkinManager.ToBrush(p.AccentText);
+        var btnBg = SkinManager.ToBrush(p.ButtonBg);
+        var btnBorder = SkinManager.ToBrush(p.ButtonBorder);
+        var btnFg = SkinManager.ToBrush(p.ButtonFg);
+        var panelBg = SkinManager.ToBrush(p.PanelBg);
+        var primaryText = SkinManager.ToBrush(p.PrimaryText);
+        var mutedText = SkinManager.ToBrush(p.MutedText);
+
+        var specLow = SkinManager.ToBrush(p.SpectrumLow);
+        var specMid = SkinManager.ToBrush(p.SpectrumMid);
+        var specHigh = SkinManager.ToBrush(p.SpectrumHigh);
+
+        Background = winBg;
+        Foreground = primaryText;
+        FontFamily = new FontFamily(p.FontFamilyName);
+
+        OuterChassis.Background = winBg;
+        OuterChassis.BorderBrush = chassisBorder;
+
+        WinampHeaderBar.Background = headerBg;
+        WinampHeaderBar.BorderBrush = lcdBorder;
+        TxtBrandTitle.Foreground = lcdPrimary;
+        SkinBadgeBorder.Background = btnBg;
+        SkinBadgeBorder.BorderBrush = btnBorder;
+        TxtActiveSkinName.Foreground = lcdSecondary;
+        TxtActiveSkinName.Text = skin switch
+        {
+            WinampSkinType.WinampClassic1998 => "WINAMP 1998",
+            WinampSkinType.NeonStudioMatrix => "NEON OGŚ",
+            WinampSkinType.VintageTubeBrass => "TUBE & BRASS",
+            WinampSkinType.CustomLed => "CUSTOM LED",
+            _ => "WINAMP 1998"
+        };
+
+        BtnMainMenu.Background = accent;
+        BtnMainMenu.Foreground = accentText;
+
+        BannerCard.Background = lcdBg;
+        BannerCard.BorderBrush = lcdBorder;
+        TrackTickerBox.Background = headerBg;
+        TrackTickerBox.BorderBrush = lcdBorder;
+        OscilloscopeCanvas.Background = headerBg;
+        OscilloscopeLine.Stroke = lcdPrimary;
+        VisualizerOffBox.Background = headerBg;
+
+        TxtCurrentStation.Foreground = lcdPrimary;
+        TxtTrackInfo.Foreground = lcdSecondary;
+        TxtStatus.Foreground = lcdSecondary;
+        TxtDiagBitrate.Foreground = lcdPrimary;
+        TxtDiagCodec.Foreground = lcdSecondary;
+        LblVuL.Foreground = lcdPrimary;
+        LblVuR.Foreground = lcdPrimary;
+
+        TransportDeck.Background = panelBg;
+        TransportDeck.BorderBrush = lcdBorder;
+
+        BtnTogglePlay.Background = accent;
+        BtnTogglePlay.Foreground = accentText;
+        TxtVolume.Foreground = lcdSecondary;
+
+        Button[] deckButtons = { BtnPrevStation, BtnTimeShiftPause, BtnNextStation, BtnMute, BtnCycleSkin, BtnMicroPlayer, BtnToggleDrawer, BtnLikeTrack };
+        foreach (var b in deckButtons)
+        {
+            b.Background = btnBg;
+            b.BorderBrush = btnBorder;
+            if (b != BtnLikeTrack) b.Foreground = btnFg;
+        }
+        if (!_recorder.IsRecording)
+        {
+            BtnRecord.Background = btnBg;
+            BtnRecord.BorderBrush = btnBorder;
+        }
+
+        ProgressBar[] bars = { Bar0, Bar1, Bar2, Bar3, Bar4, Bar5, Bar6, Bar7, Bar8, Bar9, Bar10, Bar11 };
+        for (int i = 0; i < bars.Length; i++)
+        {
+            bars[i].Background = headerBg;
+            bars[i].Foreground = i < 6 ? specLow : (i < 9 ? specMid : specHigh);
+        }
+
+        FooterBar.Background = headerBg;
+        FooterBar.BorderBrush = lcdBorder;
+        TxtHintMenu.Foreground = mutedText;
+        TxtFooterVersion.Foreground = lcdSecondary;
+
+        // Safe context menu checkmark sync (no x:Name in Resources!)
+        if (OuterChassis.ContextMenu?.Items[0] is MenuItem skinMenu && skinMenu.Items.Count >= 4)
+        {
+            if (skinMenu.Items[0] is MenuItem m0) m0.IsChecked = skin == WinampSkinType.WinampClassic1998;
+            if (skinMenu.Items[1] is MenuItem m1) m1.IsChecked = skin == WinampSkinType.NeonStudioMatrix;
+            if (skinMenu.Items[2] is MenuItem m2) m2.IsChecked = skin == WinampSkinType.VintageTubeBrass;
+            if (skinMenu.Items[3] is MenuItem m3) m3.IsChecked = skin == WinampSkinType.CustomLed;
+        }
+
+        if (!_isInitializing)
+        {
+            _isInitializing = true;
+            ComboSkinOptions.SelectedIndex = (int)skin;
+            // _isInitializing zostanie wyłączone po wczytaniu suwaków i przełączników
+        }
+    }
+
+    private void BtnMainMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (OuterChassis.ContextMenu != null)
+        {
+            OuterChassis.ContextMenu.PlacementTarget = BtnMainMenu;
+            OuterChassis.ContextMenu.Placement = PlacementMode.Bottom;
+            OuterChassis.ContextMenu.IsOpen = true;
+        }
+    }
+
+    private void MenuSkinClassic_Click(object sender, RoutedEventArgs e) => ApplyWinampSkin(WinampSkinType.WinampClassic1998);
+    private void MenuSkinNeon_Click(object sender, RoutedEventArgs e) => ApplyWinampSkin(WinampSkinType.NeonStudioMatrix);
+    private void MenuSkinVintage_Click(object sender, RoutedEventArgs e) => ApplyWinampSkin(WinampSkinType.VintageTubeBrass);
+    private void MenuSkinCustom_Click(object sender, RoutedEventArgs e) => ApplyWinampSkin(WinampSkinType.CustomLed);
+
+    private void BtnApplyCustomSkin_Click(object sender, RoutedEventArgs e)
+    {
+        string cHex = TxtCustomChassisHex.Text.Trim();
+        string lHex = TxtCustomLedHex.Text.Trim();
+        if (SkinManager.IsValidHex(cHex)) _settings.CustomChassisHex = cHex;
+        if (SkinManager.IsValidHex(lHex)) _settings.CustomLedHex = lHex;
+        ApplyWinampSkin(WinampSkinType.CustomLed);
+    }
+
+    private void BtnQuickLedColor_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string hex)
+        {
+            TxtCustomLedHex.Text = hex;
+            _settings.CustomLedHex = hex;
+            ApplyWinampSkin(WinampSkinType.CustomLed);
+        }
+    }
+
+    private void ComboSkinOptions_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        if (ComboSkinOptions.SelectedIndex >= 0 && ComboSkinOptions.SelectedIndex <= 3)
+            ApplyWinampSkin((WinampSkinType)ComboSkinOptions.SelectedIndex);
+    }
+
+    // ==================== OPACITY, TOPMOST, EDGE SNAP ====================
+    private void SliderOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isInitializing || _settings == null) return;
+        Opacity = Math.Clamp(e.NewValue, 0.45, 1.0);
+        if (TxtOpacityVal != null) TxtOpacityVal.Text = $"{(int)(Opacity * 100)}%";
+        _settings.WindowOpacity = Opacity;
+        SettingsManager.Save(_settings);
+    }
+
+    private void MenuSetOpacity_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem mi && double.TryParse(mi.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double val))
+        {
+            SliderOpacity.Value = Math.Clamp(val, 0.45, 1.0);
+        }
+    }
+
+    private void ChkAlwaysOnTop_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing || _settings == null) return;
+        _settings.AlwaysOnTop = ChkAlwaysOnTop.IsChecked == true;
+        Topmost = _settings.AlwaysOnTop;
+        SettingsManager.Save(_settings);
+    }
+
+    private void MenuToggleTopmost_Click(object sender, RoutedEventArgs e)
+    {
+        ChkAlwaysOnTop.IsChecked = !Topmost;
+    }
+
+    private void ChkEdgeSnap_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing || _settings == null) return;
+        _settings.EnableEdgeSnap = ChkEdgeSnap.IsChecked == true;
+        SettingsManager.Save(_settings);
+    }
+
+    // ==================== LIKED TRACKS (❤️ PEREŁKI) ====================
+    private void BtnLikeTrack_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_currentTrack) || _currentTrack == "Ładowanie...")
+        {
+            TxtStatus.Text = "Brak utworu";
+            return;
+        }
+
+        if (!_likedTracks.Any(x => x.Track.Equals(_currentTrack, StringComparison.OrdinalIgnoreCase)))
+        {
+            _likedTracks.Insert(0, new HistoryEntry
+            {
+                Timestamp = DateTime.Now,
+                Station = _currentStation?.Name ?? "Radio",
+                Track = _currentTrack
+            });
+            _settings.LikedTracks = _likedTracks.ToList();
+            SettingsManager.Save(_settings);
+            UpdateListeningStatsUi();
+            TxtStatus.Text = "❤️ Zapisano!";
+        }
+        else
+        {
+            TxtStatus.Text = "❤️ Już na liście";
+        }
+    }
+
+    private void BtnLikedShop_Click(object sender, RoutedEventArgs e)
+    {
+        if (ListLikedTracks.SelectedItem is HistoryEntry item)
+        {
+            SetToolsDrawerState(true);
+            MainTabControl.SelectedIndex = 6;
+            PerformShoppingSearch(item.Track, true);
+        }
+    }
+
+    private void BtnLikedYt_Click(object sender, RoutedEventArgs e)
+    {
+        if (ListLikedTracks.SelectedItem is HistoryEntry item)
+            Process.Start(new ProcessStartInfo($"https://www.youtube.com/results?search_query={Uri.EscapeDataString(item.Track)}") { UseShellExecute = true });
+    }
+
+    private async void BtnLikedLyrics_Click(object sender, RoutedEventArgs e)
+    {
+        if (ListLikedTracks.SelectedItem is HistoryEntry item)
+        {
+            SetToolsDrawerState(true);
+            MainTabControl.SelectedIndex = 8;
+            await FetchLyricsForQueryAsync(item.Track);
+        }
+    }
+
+    private void BtnLikedExport_Click(object sender, RoutedEventArgs e)
+    {
+        var sfd = new SaveFileDialog { Filter = "Text Files (*.txt)|*.txt", FileName = $"radyjko_polubione_{DateTime.Now:yyyyMMdd}.txt" };
+        if (sfd.ShowDialog() == true)
+        {
+            File.WriteAllLines(sfd.FileName, _likedTracks.Select(h => h.DisplayText), Encoding.UTF8);
+            System.Windows.MessageBox.Show("Wyeksportowano listę polubionych utworów!", "RADYJKO PRO");
+        }
+    }
+
+    private void BtnLikedDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (ListLikedTracks.SelectedItem is HistoryEntry item)
+        {
+            _likedTracks.Remove(item);
+            _settings.LikedTracks = _likedTracks.ToList();
+            SettingsManager.Save(_settings);
+            UpdateListeningStatsUi();
+        }
+    }
+
+    // ==================== LYRICS (LRCLIB) ====================
+    private async void MenuOpenLyrics_Click(object sender, RoutedEventArgs e)
+    {
+        SetToolsDrawerState(true);
+        MainTabControl.SelectedIndex = 8;
+        if (!string.IsNullOrWhiteSpace(_currentTrack) && _currentTrack != "Ładowanie...")
+            await FetchLyricsForQueryAsync(_currentTrack);
+    }
+
+    private async void BtnFetchLyrics_Click(object sender, RoutedEventArgs e)
+    {
+        string q = TxtLyricsQuery.Text.Trim();
+        if (string.IsNullOrWhiteSpace(q)) q = _currentTrack;
+        await FetchLyricsForQueryAsync(q);
+    }
+
+    private async Task FetchLyricsForQueryAsync(string query)
+    {
+        TxtLyricsQuery.Text = query;
+        TxtLyricsTitle.Text = "⏳ Pobieranie tekstu piosenki...";
+        TxtLyricsBody.Text = "";
+        BtnFetchLyrics.IsEnabled = false;
+
+        var res = await LyricsService.FetchLyricsAsync(query);
+        TxtLyricsTitle.Text = res.Found ? $"📝 {res.Title}" : "📝 Teksty piosenek (LRCLIB)";
+        TxtLyricsBody.Text = res.Lyrics;
+        BtnFetchLyrics.IsEnabled = true;
+    }
+
+    // ==================== PODCASTS (RSS) ====================
+    private async void ComboPodcastFeeds_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ComboPodcastFeeds.SelectedItem is PodcastFeed feed)
+            await LoadSelectedPodcastFeedAsync(feed);
+    }
+
+    private async void BtnRefreshPodcast_Click(object sender, RoutedEventArgs e)
+    {
+        if (ComboPodcastFeeds.SelectedItem is PodcastFeed feed)
+            await LoadSelectedPodcastFeedAsync(feed);
+    }
+
+    private async Task LoadSelectedPodcastFeedAsync(PodcastFeed feed)
+    {
+        TxtStatus.Text = "🎙 RSS...";
+        var (title, eps) = await PodcastService.LoadEpisodesAsync(feed.FeedUrl, feed.Name);
+        _podcastEpisodes.Clear();
+        foreach (var ep in eps) _podcastEpisodes.Add(ep);
+        TxtStatus.Text = $"🎙 {eps.Count} odc.";
+    }
+
+    private async void BtnAddPodcastFeed_Click(object sender, RoutedEventArgs e)
+    {
+        string url = TxtNewPodcastRss.Text.Trim();
+        if (!SecurityManager.IsSafeStreamUrl(url))
+        {
+            System.Windows.MessageBox.Show("Podaj poprawny adres RSS (http:// lub https://).", "RADYJKO PRO");
+            return;
+        }
+
+        TxtStatus.Text = "🎙 Sprawdzanie RSS...";
+        var (title, eps) = await PodcastService.LoadEpisodesAsync(url, "Nowy Podcast");
+        if (eps.Count == 0)
+        {
+            System.Windows.MessageBox.Show("Nie znaleziono odcinków audio w tym kanale RSS.", "RADYJKO PRO");
+            TxtStatus.Text = "Gotowy";
+            return;
+        }
+
+        var nf = new PodcastFeed { Name = title, FeedUrl = url };
+        _podcastFeeds.Insert(0, nf);
+        _settings.PodcastFeeds = _podcastFeeds.ToList();
+        SettingsManager.Save(_settings);
+        ComboPodcastFeeds.SelectedItem = nf;
+        TxtNewPodcastRss.Text = string.Empty;
+    }
+
+    private void BtnDeletePodcastFeed_Click(object sender, RoutedEventArgs e)
+    {
+        if (ComboPodcastFeeds.SelectedItem is PodcastFeed feed)
+        {
+            _podcastFeeds.Remove(feed);
+            _settings.PodcastFeeds = _podcastFeeds.ToList();
+            SettingsManager.Save(_settings);
+            _podcastEpisodes.Clear();
+        }
+    }
+
+    private void ListPodcastEpisodes_MouseDoubleClick(object sender, MouseButtonEventArgs e) => PlaySelectedPodcastEpisode();
+    private void BtnPlayEpisode_Click(object sender, RoutedEventArgs e) => PlaySelectedPodcastEpisode();
+
+    private async void PlaySelectedPodcastEpisode()
+    {
+        if (ListPodcastEpisodes.SelectedItem is PodcastEpisode ep && !string.IsNullOrWhiteSpace(ep.AudioUrl))
+        {
+            _currentStation = new Station(ep.FeedName, ep.AudioUrl, "Podcast");
+            TxtCurrentStation.Text = $"🎙 {ep.FeedName}";
+            BtnTogglePlay.Content = Localization.Get(_settings.Language, "Pause");
+            await _player.PlayAsync(ep.AudioUrl, true, ep.Title);
+            _smtc.UpdateMetadata(ep.FeedName, ep.Title, true, null);
+        }
+    }
+
+    // ==================== DRAWER & NAVIGATION ====================
+    private void SetToolsDrawerState(bool open, bool save = true)
+    {
+        _isToolsDrawerOpen = open;
+        ToolsDrawer.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        Height = open ? 680 : 276;
+        BtnToggleDrawer.Content = open ? "▲ ZWIŃ" : "▼ PANEL";
+        if (save && _settings != null)
+        {
+            _settings.IsToolsDrawerOpen = open;
+            SettingsManager.Save(_settings);
+        }
+    }
+
+    private void BtnToggleDrawer_Click(object sender, RoutedEventArgs e) => SetToolsDrawerState(!_isToolsDrawerOpen);
+
+    private void MenuOpenTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem mi && int.TryParse(mi.Tag?.ToString(), out int tabIndex))
+        {
+            SetToolsDrawerState(true);
+            if (tabIndex >= 0 && tabIndex < MainTabControl.Items.Count)
+                MainTabControl.SelectedIndex = tabIndex;
+        }
+    }
+
+    private void MenuSetLang_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem mi && int.TryParse(mi.Tag?.ToString(), out int idx))
+            ComboLangOptions.SelectedIndex = idx;
+    }
+
+    private void BtnCycleSkin_Click(object sender, RoutedEventArgs e)
+    {
+        int next = ((int)_settings.SelectedSkin + 1) % 4;
+        ApplyWinampSkin((WinampSkinType)next);
+    }
+
+    private void BtnPrevStation_Click(object sender, RoutedEventArgs e) => PlayPrevStation();
+    private void BtnNextStation_Click(object sender, RoutedEventArgs e) => PlayNextStation();
+    private void MenuExit_Click(object sender, RoutedEventArgs e) => ExitApp();
+
+    // ==================== TIME-SHIFT & SONG ID ====================
     private void UpdateTimeShiftUi()
     {
+        var p = SkinManager.GetPalette(_settings.SelectedSkin, _settings.CustomChassisHex, _settings.CustomLedHex);
         if (!_player.IsPlaying)
         {
             TxtTimeShiftStatus.Text = "● OFF";
-            TxtTimeShiftStatus.Foreground = System.Windows.Media.Brushes.Gray;
-            BtnTimeShiftPause.Content = "⏸ Buforuj";
+            TxtTimeShiftStatus.Foreground = Brushes.Gray;
+            BtnTimeShiftPause.Content = "⏸";
             return;
         }
 
         if (_player.IsTimeShiftPaused)
         {
             TxtTimeShiftStatus.Text = $"⏸ BUFOR (-{_player.TimeShiftSecondsBehind}s)";
-            TxtTimeShiftStatus.Foreground = System.Windows.Media.Brushes.Orange;
-            BtnTimeShiftPause.Content = "▶ Wznów";
+            TxtTimeShiftStatus.Foreground = Brushes.Orange;
+            BtnTimeShiftPause.Content = "▶";
         }
         else if (_player.IsTimeShifted && _player.TimeShiftSecondsBehind > 0)
         {
             TxtTimeShiftStatus.Text = $"⏪ -{_player.TimeShiftSecondsBehind}s";
-            TxtTimeShiftStatus.Foreground = System.Windows.Media.Brushes.DeepSkyBlue;
-            BtnTimeShiftPause.Content = "⏸ Buforuj";
+            TxtTimeShiftStatus.Foreground = Brushes.DeepSkyBlue;
+            BtnTimeShiftPause.Content = "⏸";
         }
         else
         {
             TxtTimeShiftStatus.Text = "● LIVE";
-            TxtTimeShiftStatus.Foreground = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFrom("#10B981")!;
-            BtnTimeShiftPause.Content = "⏸ Buforuj";
+            TxtTimeShiftStatus.Foreground = SkinManager.ToBrush(p.LcdPrimaryText);
+            BtnTimeShiftPause.Content = "⏸";
         }
     }
 
@@ -225,13 +826,8 @@ public partial class MainWindow : Window
 
     private async void BtnRecognizeSong_Click(object sender, RoutedEventArgs e)
     {
-        BtnRecognizeSong.IsEnabled = false;
-        BtnRecognizeSong.Content = "⏳";
         TxtStatus.Text = "🎙 Nasłuch...";
-
         var result = await SongRecognitionService.RecognizeFromLoopbackAsync();
-        BtnRecognizeSong.IsEnabled = true;
-        BtnRecognizeSong.Content = "🎙 ID";
         TxtStatus.Text = "Gotowy";
 
         if (!string.IsNullOrEmpty(result.Title))
@@ -240,7 +836,6 @@ public partial class MainWindow : Window
         }
         else
         {
-            // Prompt quick lyric/artist lookup if station lacks ICY metadata
             string defaultText = !string.IsNullOrWhiteSpace(_currentTrack) && _currentTrack != "Ładowanie..." ? _currentTrack : "";
             string input = Microsoft.VisualBasic.Interaction.InputBox(
                 result.Message + "\n\nPodaj tytuł lub fragment tekstu utworu do dopasowania okładki i zapisu w historii:",
@@ -250,14 +845,7 @@ public partial class MainWindow : Window
             if (!string.IsNullOrWhiteSpace(input))
             {
                 var found = await SongRecognitionService.SearchTrackMetadataAsync(input);
-                if (!string.IsNullOrEmpty(found.FullTitle))
-                {
-                    OnTrackChanged(found.FullTitle);
-                }
-                else
-                {
-                    OnTrackChanged(input.Trim());
-                }
+                OnTrackChanged(!string.IsNullOrEmpty(found.FullTitle) ? found.FullTitle : input.Trim());
             }
         }
     }
@@ -269,24 +857,6 @@ public partial class MainWindow : Window
         _smtc.OnPause = () => Dispatcher.Invoke(() => { if (_player.IsPlaying) TogglePlay(); });
         _smtc.OnNext = () => Dispatcher.Invoke(PlayNextStation);
         _smtc.OnPrevious = () => Dispatcher.Invoke(PlayPrevStation);
-    }
-
-    private void ApplyTheme(bool isDark)
-    {
-        DwmHelper.ApplyWindowTheme(this, isDark);
-        var bc = new System.Windows.Media.BrushConverter();
-        if (isDark)
-        {
-            Background = (System.Windows.Media.Brush)bc.ConvertFrom("#0D0D10")!;
-            Foreground = (System.Windows.Media.Brush)bc.ConvertFrom("#FAFAFA")!;
-            BannerCard.Background = (System.Windows.Media.Brush)bc.ConvertFrom("#CC141418")!;
-        }
-        else
-        {
-            Background = (System.Windows.Media.Brush)bc.ConvertFrom("#F1F5F9")!;
-            Foreground = (System.Windows.Media.Brush)bc.ConvertFrom("#0F172A")!;
-            BannerCard.Background = (System.Windows.Media.Brush)bc.ConvertFrom("#1E293B")!;
-        }
     }
 
     private void UpdateWindowsStartupRegistry(bool enable)
@@ -314,7 +884,6 @@ public partial class MainWindow : Window
         var now = DateTime.Now;
         string nowStr = now.ToString("HH:mm");
 
-        // 1. Check Radio Alarm
         if (_settings.AlarmEnabled && !string.IsNullOrWhiteSpace(_settings.AlarmTime) && nowStr == _settings.AlarmTime.Trim() && _lastAlarmTriggeredMinute != nowStr)
         {
             _lastAlarmTriggeredMinute = nowStr;
@@ -327,7 +896,6 @@ public partial class MainWindow : Window
             }
         }
 
-        // 2. Check Cyclical DVR Schedules
         if (_lastDvrTriggeredMinute != nowStr)
         {
             foreach (var task in _schedules.Where(t => t.IsEnabled))
@@ -406,7 +974,6 @@ public partial class MainWindow : Window
         ChkShutdownPc.Content = Localization.Get(lang, "ShutdownPc");
         BtnCancelTimer.Content = Localization.Get(lang, "CancelTimer");
 
-        ChkDarkTheme.Content = Localization.Get(lang, "DarkThemeChk");
         ChkAutostart.Content = Localization.Get(lang, "AutostartWin");
         ChkResumeStartup.Content = Localization.Get(lang, "ResumeStartup");
         ChkCoverArt.Content = Localization.Get(lang, "CoverArt");
@@ -418,22 +985,10 @@ public partial class MainWindow : Window
     private void ComboLang_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
-        int idx = ComboLang.SelectedIndex;
-        if (sender == ComboLangOptions) idx = ComboLangOptions.SelectedIndex;
-
-        string lang = "PL";
-        if (idx == 1) lang = "EN";
-        else if (idx == 2) lang = "LT";
-        else if (idx == 3) lang = "DE";
-
+        int idx = ComboLangOptions.SelectedIndex;
+        string lang = idx switch { 1 => "EN", 2 => "LT", 3 => "DE", _ => "PL" };
         _settings.Language = lang;
         SettingsManager.Save(_settings);
-
-        _isInitializing = true;
-        ComboLang.SelectedIndex = idx;
-        ComboLangOptions.SelectedIndex = idx;
-        _isInitializing = false;
-
         ApplyLocalization(lang);
     }
 
@@ -467,6 +1022,8 @@ public partial class MainWindow : Window
         {
             bool changed = _currentTrack != track && !string.IsNullOrWhiteSpace(track) && track != "Ładowanie...";
             _currentTrack = track;
+            _marqueeOffset = 0;
+            Canvas.SetLeft(TxtTrackInfo, 0);
             TxtTrackInfo.Text = string.IsNullOrWhiteSpace(track) ? Localization.Get(_settings.Language, "NoTrack") : track;
             _discordRpc.UpdatePresence(_currentStation?.Name ?? "RADYJKO", track, _player.IsPlaying);
 
@@ -481,16 +1038,16 @@ public partial class MainWindow : Window
                 var latest = _history.FirstOrDefault();
                 if (latest == null || latest.Track != track)
                 {
-                    var entry = new HistoryEntry
+                    _history.Insert(0, new HistoryEntry
                     {
                         Timestamp = DateTime.Now,
                         Station = _currentStation?.Name ?? "Radio",
                         Track = track
-                    };
-                    _history.Insert(0, entry);
+                    });
                     if (_history.Count > 500) _history.RemoveAt(_history.Count - 1);
                     _settings.TrackHistory = _history.ToList();
                     SettingsManager.Save(_settings);
+                    UpdateListeningStatsUi();
                 }
             }
 
@@ -523,7 +1080,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            _trayIcon = new System.Windows.Forms.NotifyIcon { Text = "RADYJKO PRO 5.0.0 FINAL", Visible = true };
+            _trayIcon = new System.Windows.Forms.NotifyIcon { Text = "RADYJKO PRO 6.0.0 FINAL", Visible = true };
             _trayIcon.Icon = System.Drawing.SystemIcons.Application;
             var menu = new System.Windows.Forms.ContextMenuStrip();
             menu.Items.Add("Otwórz RADYJKO", null, (s, e) => ShowAndRestore());
@@ -534,14 +1091,6 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private void UpdateVisualizer(float[] bands)
-    {
-        if (bands.Length < 12) return;
-        Bar0.Value = bands[0]; Bar1.Value = bands[1]; Bar2.Value = bands[2]; Bar3.Value = bands[3];
-        Bar4.Value = bands[4]; Bar5.Value = bands[5]; Bar6.Value = bands[6]; Bar7.Value = bands[7];
-        Bar8.Value = bands[8]; Bar9.Value = bands[9]; Bar10.Value = bands[10]; Bar11.Value = bands[11];
-    }
-
     private async void PlayStation(Station station)
     {
         _currentStation = station;
@@ -550,7 +1099,7 @@ public partial class MainWindow : Window
         _settings.LastStationUrl = station.StreamUrl;
         SettingsManager.Save(_settings);
 
-        await _player.PlayAsync(station.StreamUrl);
+        await _player.PlayAsync(station.StreamUrl, false, null);
         _discordRpc.UpdatePresence(station.Name, "", true);
         _microWindow?.UpdateInfo(station.Name, _currentTrack, _currentCover);
         _smtc.UpdateMetadata(station.Name, _currentTrack, true, _currentCoverUrl);
@@ -568,6 +1117,7 @@ public partial class MainWindow : Window
             _smtc.SetStopped();
         }
         else if (_currentStation != null) PlayStation(_currentStation);
+        else if (_favorites.Count > 0) PlayStation(_favorites[0]);
     }
 
     private void BtnTogglePlay_Click(object sender, RoutedEventArgs e) => TogglePlay();
@@ -576,7 +1126,7 @@ public partial class MainWindow : Window
     {
         if (_recorder.IsRecording) _recorder.StopRecording();
         else if (_currentStation != null && _player.IsPlaying) _recorder.StartRecording(_currentStation.StreamUrl, _currentStation.Name, _currentTrack);
-        else System.Windows.MessageBox.Show(_settings.Language == "EN" ? "Turn on a station first!" : (_settings.Language == "LT" ? "Pirmiausia įjunkite stotį!" : (_settings.Language == "DE" ? "Bitte erst einen Sender einschalten!" : "Włącz stację przed nagrywaniem!")));
+        else System.Windows.MessageBox.Show("Włącz stację przed nagrywaniem!");
     }
 
     private void BtnMute_Click(object sender, RoutedEventArgs e)
@@ -610,13 +1160,6 @@ public partial class MainWindow : Window
         PlayStation(_favorites[(idx - 1 < 0) ? _favorites.Count - 1 : idx - 1]);
     }
 
-    private void BtnMiniPlayer_Click(object sender, RoutedEventArgs e)
-    {
-        _isMiniPlayerMode = !_isMiniPlayerMode;
-        if (_isMiniPlayerMode) { Height = 200; Width = 400; Topmost = true; BtnMiniPlayer.Content = "🗖"; }
-        else { Height = 855; Width = 590; Topmost = false; BtnMiniPlayer.Content = "🗗 Mini"; }
-    }
-
     private void BtnMicroPlayer_Click(object sender, RoutedEventArgs e)
     {
         if (_microWindow == null) _microWindow = new MicroWindow(this);
@@ -628,10 +1171,10 @@ public partial class MainWindow : Window
 
     private void TxtCustom_GotFocus(object sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.TextBox t && (t.Text.StartsWith("Nazwa") || t.Text.StartsWith("Adres") || t.Text.StartsWith("http") || t.Text.StartsWith("Station") || t.Text.StartsWith("Stoties") || t.Text.StartsWith("Srauto") || t.Text.StartsWith("Sender") || t.Text.StartsWith("Mój profil")))
+        if (sender is System.Windows.Controls.TextBox t && (t.Text.StartsWith("Nazwa") || t.Text.StartsWith("Adres") || t.Text.StartsWith("Wklej link") || t.Text.StartsWith("http") || t.Text.StartsWith("Station") || t.Text.StartsWith("Stoties") || t.Text.StartsWith("Srauto") || t.Text.StartsWith("Sender") || t.Text.StartsWith("Mój profil")))
         {
             t.Text = string.Empty;
-            t.Foreground = System.Windows.Media.Brushes.White;
+            t.Foreground = Brushes.White;
         }
     }
 
@@ -651,18 +1194,14 @@ public partial class MainWindow : Window
     {
         var filter = TxtFilterStations.Text.Trim().ToLower();
         TxtFilterPlaceholder.Visibility = string.IsNullOrEmpty(filter) ? Visibility.Visible : Visibility.Collapsed;
-        if (string.IsNullOrEmpty(filter))
-        {
-            ListFavorites.ItemsSource = _favorites;
-        }
-        else
-        {
-            ListFavorites.ItemsSource = _favorites.Where(s => s.Name.ToLower().Contains(filter) || s.Genre.ToLower().Contains(filter)).ToList();
-        }
+        ListFavorites.ItemsSource = string.IsNullOrEmpty(filter)
+            ? _favorites
+            : _favorites.Where(s => s.Name.ToLower().Contains(filter) || s.Genre.ToLower().Contains(filter)).ToList();
     }
 
     private void SliderVolume_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        if (_isInitializing) return;
         if (TxtVolume != null) TxtVolume.Text = $"{(int)(e.NewValue * 100)}%";
         _player?.SetVolume((float)e.NewValue);
         if (_settings != null) _settings.Volume = (float)e.NewValue;
@@ -670,7 +1209,9 @@ public partial class MainWindow : Window
 
     private void ChkAutoLeveler_Changed(object sender, RoutedEventArgs e)
     {
-        if (_settings != null && _player != null)
+        if (_isInitializing || _settings == null || _player == null) return;
+
+        if (true)
         {
             _settings.EnableAutoLeveler = ChkAutoLeveler.IsChecked == true;
             _player.SetAutoLeveler(_settings.EnableAutoLeveler);
@@ -680,7 +1221,9 @@ public partial class MainWindow : Window
 
     private void ChkNightCompressor_Changed(object sender, RoutedEventArgs e)
     {
-        if (_settings != null && _player != null)
+        if (_isInitializing || _settings == null || _player == null) return;
+
+        if (true)
         {
             _settings.EnableNightCompressor = ChkNightCompressor.IsChecked == true;
             _player.SetNightCompressor(_settings.EnableNightCompressor);
@@ -690,6 +1233,7 @@ public partial class MainWindow : Window
 
     private void EqSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        if (_isInitializing) return;
         if (sender is Slider s && s.Name.StartsWith("SliderEq") && int.TryParse(s.Name.Substring(8), out int idx))
         {
             float val = (float)s.Value;
@@ -730,10 +1274,7 @@ public partial class MainWindow : Window
         Array.Copy(_settings.EqGains, gains, 12);
 
         var existing = _userPresets.FirstOrDefault(p => p.Name.Equals(pName, StringComparison.OrdinalIgnoreCase));
-        if (existing != null)
-        {
-            existing.Gains = gains;
-        }
+        if (existing != null) existing.Gains = gains;
         else
         {
             var np = new CustomEqPreset { Name = pName, Gains = gains };
@@ -749,9 +1290,7 @@ public partial class MainWindow : Window
     private void ComboUserPresets_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ComboUserPresets.SelectedItem is CustomEqPreset preset && preset.Gains.Length == 12)
-        {
             SetEqValues(preset.Gains.Select(g => (double)g).ToArray());
-        }
     }
 
     private void BtnDelUserEq_Click(object sender, RoutedEventArgs e)
@@ -770,36 +1309,26 @@ public partial class MainWindow : Window
     private void Timer60_Click(object sender, RoutedEventArgs e) => _sleepTimer.Start(60, v => _player.SetVolume(v), _player.CurrentVolume, ChkShutdownPc.IsChecked == true);
     private void BtnCancelTimer_Click(object sender, RoutedEventArgs e) => _sleepTimer.Stop();
 
-    
-    private async void PerformShoppingSearch(string query)
+    private async void PerformShoppingSearch(string query, bool isManual = false)
     {
         if (string.IsNullOrWhiteSpace(query) || query == "Ładowanie...") return;
         try
         {
-            // Extract artist part before " - "
-            string searchKey = query.Contains(" - ") ? query.Split(" - ")[0].Trim() : query.Trim();
-            TxtShopQuery.Text = searchKey;
+            var resolved = await ShoppingSearchService.ResolveAlbumFromStreamTitleAsync(query, isManual);
+            if (resolved.IsIgnoredBroadcastText || string.IsNullOrWhiteSpace(resolved.Artist))
+                return;
 
-            var allOffers = new List<ProductOffer>();
-            var allegro = await ShoppingSearchService.SearchAllegroAsync(searchKey);
-            var ebay = await ShoppingSearchService.SearchEbayAsync(searchKey);
-            var imusic = await ShoppingSearchService.SearchImusicAsync(searchKey);
+            TxtShopQuery.Text = resolved.SearchBoxText;
+            TxtResolvedAlbumInfo.Text = $"✅ {resolved.DisplaySummary} — kliknij 2x ofertę";
 
-            allOffers.AddRange(allegro);
-            allOffers.AddRange(ebay);
-            allOffers.AddRange(imusic);
-
-            // Sort: New first (cheapest to most expensive), then Used
-            var sorted = allOffers.OrderBy(o => !o.IsNew).ThenBy(o => o.Price).ToList();
+            var offers = ShoppingSearchService.BuildStoreOffers(resolved);
+            var sorted = offers.OrderBy(o => !o.IsNew).ThenBy(o => o.SortPriority).ToList();
             ListShopOffers.ItemsSource = sorted;
         }
         catch { }
     }
 
-    private void BtnShopSearch_Click(object sender, RoutedEventArgs e)
-    {
-        PerformShoppingSearch(TxtShopQuery.Text.Trim());
-    }
+    private void BtnShopSearch_Click(object sender, RoutedEventArgs e) => PerformShoppingSearch(TxtShopQuery.Text.Trim(), true);
 
     private void ListShopOffers_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
@@ -812,31 +1341,22 @@ public partial class MainWindow : Window
     private void BtnQuickYouTube_Click(object sender, RoutedEventArgs e)
     {
         if (!string.IsNullOrWhiteSpace(_currentTrack) && _currentTrack != "Ładowanie...")
-        {
             Process.Start(new ProcessStartInfo($"https://www.youtube.com/results?search_query={Uri.EscapeDataString(_currentTrack)}") { UseShellExecute = true });
-        }
     }
 
     private void TxtFilterHistory_TextChanged(object sender, TextChangedEventArgs e)
     {
         var q = TxtFilterHistory.Text.Trim().ToLower();
         TxtHistoryPlaceholder.Visibility = string.IsNullOrEmpty(q) ? Visibility.Visible : Visibility.Collapsed;
-        if (string.IsNullOrEmpty(q))
-        {
-            ListHistory.ItemsSource = _history;
-        }
-        else
-        {
-            ListHistory.ItemsSource = _history.Where(h => h.DisplayText.ToLower().Contains(q)).ToList();
-        }
+        ListHistory.ItemsSource = string.IsNullOrEmpty(q)
+            ? _history
+            : _history.Where(h => h.DisplayText.ToLower().Contains(q)).ToList();
     }
 
     private void BtnSearchYouTube_Click(object sender, RoutedEventArgs e)
     {
         if (ListHistory.SelectedItem is HistoryEntry item && !string.IsNullOrWhiteSpace(item.Track))
-        {
             Process.Start(new ProcessStartInfo($"https://www.youtube.com/results?search_query={Uri.EscapeDataString(item.Track)}") { UseShellExecute = true });
-        }
     }
 
     private void BtnExportHistoryCsv_Click(object sender, RoutedEventArgs e)
@@ -868,6 +1388,7 @@ public partial class MainWindow : Window
         _history.Clear();
         _settings.TrackHistory.Clear();
         SettingsManager.Save(_settings);
+        UpdateListeningStatsUi();
     }
 
     private void BtnOpenRecordsFolder_Click(object sender, RoutedEventArgs e)
@@ -890,8 +1411,7 @@ public partial class MainWindow : Window
     {
         _settings.AlarmEnabled = ChkAlarmEnabled.IsChecked == true;
         _settings.AlarmTime = TxtAlarmTime.Text.Trim();
-        if (ComboAlarmStation.SelectedItem is Station st)
-            _settings.AlarmStationUrl = st.StreamUrl;
+        if (ComboAlarmStation.SelectedItem is Station st) _settings.AlarmStationUrl = st.StreamUrl;
         SettingsManager.Save(_settings);
         TxtStatus.Text = $"⏰ {_settings.AlarmTime}";
     }
@@ -918,8 +1438,7 @@ public partial class MainWindow : Window
         string dayTag = (ComboDvrDay.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "EVERYDAY";
         bool everyDay = dayTag == "EVERYDAY";
         DayOfWeek dow = DayOfWeek.Friday;
-        if (!everyDay && int.TryParse(dayTag, out int dInt))
-            dow = (DayOfWeek)dInt;
+        if (!everyDay && int.TryParse(dayTag, out int dInt)) dow = (DayOfWeek)dInt;
 
         var rec = new ScheduledRecording
         {
@@ -1002,14 +1521,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ChkDarkTheme_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing || _settings == null) return;
-        _settings.DarkTheme = ChkDarkTheme.IsChecked == true;
-        ApplyTheme(_settings.DarkTheme);
-        SettingsManager.Save(_settings);
-    }
-
     private void ChkAutostart_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing || _settings == null) return;
@@ -1025,11 +1536,28 @@ public partial class MainWindow : Window
         SettingsManager.Save(_settings);
     }
 
-    private void ChkCoverArt_Changed(object sender, RoutedEventArgs e) { if (_settings != null) { _settings.EnableCoverArt = ChkCoverArt.IsChecked == true; SettingsManager.Save(_settings); } }
+    private void ChkCoverArt_Changed(object sender, RoutedEventArgs e) { if (_isInitializing) return; if (_settings != null) { _settings.EnableCoverArt = ChkCoverArt.IsChecked == true; SettingsManager.Save(_settings); } }
     private void ListFavorites_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (ListFavorites.SelectedItem is Station s) PlayStation(s); }
 
     private void ShowAndRestore() { Show(); WindowState = WindowState.Normal; Activate(); }
     protected override void OnStateChanged(EventArgs e) { if (WindowState == WindowState.Minimized && _microWindow == null) Hide(); base.OnStateChanged(e); }
-    private void ExitApp() { _timeShiftUiTimer.Stop(); _smtc.Dispose(); _alarmTimer.Stop(); _hotkeys.Dispose(); _microWindow?.Close(); _webRemote.Dispose(); _recorder.Dispose(); _sleepTimer.Dispose(); _discordRpc.Dispose(); _trayIcon?.Dispose(); _player?.Dispose(); System.Windows.Application.Current.Shutdown(); }
+    private void ExitApp()
+    {
+        _marqueeTimer.Stop();
+        _statsTimer.Stop();
+        _timeShiftUiTimer.Stop();
+        _smtc.Dispose();
+        _alarmTimer.Stop();
+        _hotkeys.Dispose();
+        _microWindow?.Close();
+        _webRemote.Dispose();
+        _recorder.Dispose();
+        _sleepTimer.Dispose();
+        _discordRpc.Dispose();
+        _trayIcon?.Dispose();
+        _player?.Dispose();
+        SettingsManager.Save(_settings);
+        System.Windows.Application.Current.Shutdown();
+    }
     protected override void OnClosed(EventArgs e) { ExitApp(); base.OnClosed(e); }
 }

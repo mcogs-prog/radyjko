@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace RADYJKO;
 
@@ -8,7 +8,7 @@ public static class Localization
     {
         ["PL"] = new()
         {
-            ["AppTitle"] = "RADYJKO PRO 5.0.0 FINAL • OGŚ",
+            ["AppTitle"] = "RADYJKO PRO 6.0.0 FINAL • OGŚ",
             ["TabStations"] = "★ Stacje",
             ["TabSearch"] = "🔍 Szukaj",
             ["TabEq"] = "🎚 12-Band EQ",
@@ -70,7 +70,7 @@ public static class Localization
         },
         ["EN"] = new()
         {
-            ["AppTitle"] = "RADYJKO PRO 5.0.0 FINAL • OGŚ",
+            ["AppTitle"] = "RADYJKO PRO 6.0.0 FINAL • OGŚ",
             ["TabStations"] = "★ Stations",
             ["TabSearch"] = "🔍 Search",
             ["TabEq"] = "🎚 12-Band EQ",
@@ -132,7 +132,7 @@ public static class Localization
         },
         ["LT"] = new()
         {
-            ["AppTitle"] = "RADYJKO PRO 5.0.0 FINAL • OGŚ",
+            ["AppTitle"] = "RADYJKO PRO 6.0.0 FINAL • OGŚ",
             ["TabStations"] = "★ Stotys",
             ["TabSearch"] = "🔍 Paieška",
             ["TabEq"] = "🎚 12 juostų EQ",
@@ -194,7 +194,7 @@ public static class Localization
         },
         ["DE"] = new()
         {
-            ["AppTitle"] = "RADYJKO PRO 5.0.0 FINAL • OGŚ",
+            ["AppTitle"] = "RADYJKO PRO 6.0.0 FINAL • OGŚ",
             ["TabStations"] = "★ Sender",
             ["TabSearch"] = "🔍 Suchen",
             ["TabEq"] = "🎚 12-Band EQ",

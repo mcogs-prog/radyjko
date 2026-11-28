@@ -1,18 +1,18 @@
-<div align="center">
+﻿<div align="center">
   <img src="assets/app_icon.png" alt="RADYJKO PRO Logo" width="128" height="128" />
-  <h1>📻 RADYJKO PRO 5.0.0 FINAL • OGŚ</h1>
+  <h1>📻 RADYJKO PRO 6.0.0 FINAL • OGŚ</h1>
   <p><b>Nowoczesne, wielojęzyczne centrum radia cyfrowego dla Windows 10/11 (.NET 8 WPF + NAudio DSP)</b></p>
   <p>
     <img src="https://img.shields.io/badge/.NET-8.0_Windows-512BD4?logo=dotnet" alt=".NET 8" />
     <img src="https://img.shields.io/badge/Platform-Windows_10%2F11_x64-0078D6?logo=windows" alt="Windows" />
-    <img src="https://img.shields.io/badge/Version-5.0.0_FINAL-10B981" alt="Version" />
+    <img src="https://img.shields.io/badge/Version-6.0.0_FINAL-10B981" alt="Version" />
     <img src="https://img.shields.io/badge/Brand-OGŚ_2026-38BDF8" alt="OGŚ" />
   </p>
 </div>
 
 ---
 
-## ✨ Główne funkcje (v5.0.0 FINAL)
+## ✨ Główne funkcje (v6.0.0 FINAL)
 
 * **💿 Inteligentny Sklep Płytowy (Allegro • eBay • iMusic.pl):**
   * Automatyczne wykrywanie aktualnie granego artysty ze strumienia ICY i wyszukiwanie jego płyt winylowych oraz CD.
@@ -43,7 +43,7 @@
 
 ## 🚀 Instalacja (Dla użytkowników)
 
-1. Pobierz najnowszy instalator **`RADYJKO_PRO_Setup_v5.0.0_FINAL.exe`** z sekcji [**Releases**](../../releases).
+1. Pobierz najnowszy instalator **`RADYJKO_PRO_Setup_v6.0.0_FINAL.exe`** z sekcji [**Releases**](../../releases).
 2. Uruchom instalator, opcjonalnie zaznacz **„Utwórz ikonę na pulpicie”** i kliknij **Zainstaluj**.
 
 ---
@@ -56,7 +56,7 @@ Wymagane: **.NET 8.0 SDK (Windows)** oraz **Inno Setup 6/7**.
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 .\deploy.ps1
 ```
-Skrypt automatycznie skompiluje samodzielny plik wykonywalny (`win-x64 --self-contained`) w katalogu `publish/` oraz zbuduje instalator `dist\RADYJKO_PRO_Setup_v5.0.0_FINAL.exe`.
+Skrypt automatycznie skompiluje samodzielny plik wykonywalny (`win-x64 --self-contained`) w katalogu `publish/` oraz zbuduje instalator `dist\RADYJKO_PRO_Setup_v6.0.0_FINAL.exe`.
 
 ---
 *Wyprodukowano przez **OGŚ** (2026) • GitHub: [mcogs-prog](https://github.com/mcogs-prog)*

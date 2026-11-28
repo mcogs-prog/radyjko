@@ -1,7 +1,7 @@
-# Skrypt One-Click Build dla RADYJKO 5.0.0 FINAL (OGŚ)
+﻿# Skrypt One-Click Build dla RADYJKO 6.0.0 FINAL (OGŚ)
 $ErrorActionPreference = "Stop"
 
-Write-Host "=== RADYJKO 5.0.0 FINAL (OGŚ) - Budowanie Wydania ===" -ForegroundColor Cyan
+Write-Host "=== RADYJKO 6.0.0 FINAL (OGŚ) - Budowanie Wydania ===" -ForegroundColor Cyan
 
 Get-ChildItem -Path "." -Filter "*.csproj" | Where-Object { $_.Name -ne "RADYJKO.csproj" } | Remove-Item -Force
 
@@ -19,8 +19,8 @@ $iscc = (Get-ChildItem -Path "C:\Program Files*", "C:\Users\$env:USERNAME\AppDat
 if ($iscc) { 
     Write-Host "Kompilowanie instalatora Inno Setup..." -ForegroundColor Green
     & $iscc "installer\setup.iss"
-    if (Test-Path "dist\RADYJKO_PRO_Setup_v5.0.0_FINAL.exe") {
-        Write-Host "SUKCES: Instalator gotowy w dist\RADYJKO_PRO_Setup_v5.0.0_FINAL.exe!" -ForegroundColor Green
+    if (Test-Path "dist\RADYJKO_PRO_Setup_v6.0.0_FINAL.exe") {
+        Write-Host "SUKCES: Instalator gotowy w dist\RADYJKO_PRO_Setup_v6.0.0_FINAL.exe!" -ForegroundColor Green
     }
 } else {
     Write-Host "Plik ISCC.exe nie został znaleziony. Gotowy plik wykonywalny znajduje się w folderze publish/." -ForegroundColor Yellow

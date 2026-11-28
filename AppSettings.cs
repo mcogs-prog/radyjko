@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -39,36 +39,56 @@ public class UserSettings
     public string AlarmStationUrl { get; set; } = string.Empty;
     public bool DvrAutoSplitTracks { get; set; } = true;
     public string Language { get; set; } = "PL";
+    public WinampSkinType SelectedSkin { get; set; } = WinampSkinType.WinampClassic1998;
+    public string CustomChassisHex { get; set; } = "#1A1B26";
+    public string CustomLedHex { get; set; } = "#FF2E97";
+    public int VisualizerMode { get; set; } = 0; // 0=FFT, 1=Oscilloscope, 2=Eco Off
+    public bool IsToolsDrawerOpen { get; set; } = false;
+    public bool AlwaysOnTop { get; set; } = false;
+    public double WindowOpacity { get; set; } = 1.0;
+    public bool EnableEdgeSnap { get; set; } = true;
+    public long TotalListeningSeconds { get; set; } = 0;
+    public Dictionary<string, long> StationListeningSeconds { get; set; } = new();
     public float[] EqGains { get; set; } = new float[12];
     public List<CustomEqPreset> UserEqPresets { get; set; } = new();
     public List<ScheduledRecording> Schedules { get; set; } = new();
     public List<HistoryEntry> TrackHistory { get; set; } = new();
+    public List<HistoryEntry> LikedTracks { get; set; } = new();
+    public List<PodcastFeed> PodcastFeeds { get; set; } = new();
 }
 
 public static class SettingsManager
 {
     private static readonly string AppFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RADYJKO");
-    private static readonly string SettingsFile = Path.Combine(AppFolder, "settings_v50.json");
+    private static readonly string SettingsFile = Path.Combine(AppFolder, "settings_v60.json");
+    private static readonly string LegacySettingsFile = Path.Combine(AppFolder, "settings_v53.json");
 
     public static UserSettings Load()
     {
         try
         {
-            if (File.Exists(SettingsFile))
+            string targetFile = File.Exists(SettingsFile) ? SettingsFile : (File.Exists(LegacySettingsFile) ? LegacySettingsFile : string.Empty);
+            if (!string.IsNullOrEmpty(targetFile))
             {
-                var s = JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(SettingsFile));
+                var s = JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(targetFile));
                 if (s != null)
                 {
                     if (s.EqGains == null || s.EqGains.Length != 12) s.EqGains = new float[12];
                     s.UserEqPresets ??= new();
                     s.Schedules ??= new();
                     s.TrackHistory ??= new();
+                    s.LikedTracks ??= new();
+                    s.StationListeningSeconds ??= new();
+                    if (s.PodcastFeeds == null || s.PodcastFeeds.Count == 0)
+                        s.PodcastFeeds = PodcastService.GetDefaultFeeds();
                     return s;
                 }
             }
         }
         catch { }
-        return new UserSettings();
+        var def = new UserSettings();
+        def.PodcastFeeds = PodcastService.GetDefaultFeeds();
+        return def;
     }
 
     public static void Save(UserSettings settings)
